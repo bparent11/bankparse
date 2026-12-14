@@ -91,15 +91,19 @@ def single_instance(folder: Path):
 
 
 class JsApi:
-    """Functions the web pages can call (``window.pywebview.api``)."""
+    """Functions the web pages can call (``window.pywebview.api``).
+
+    pywebview exposes every public attribute to the page, walking into objects: the window must stay private
+    (leading underscore), otherwise it walks the .NET window object endlessly and the whole app freezes.
+    """
 
     def __init__(self) -> None:
-        self.window = None
+        self._window = None
 
     def choose_folder(self) -> str | None:
         import webview
 
-        result = self.window.create_file_dialog(webview.FileDialog.FOLDER) if self.window else None
+        result = self._window.create_file_dialog(webview.FileDialog.FOLDER) if self._window else None
         return result[0] if result else None
 
 
@@ -143,7 +147,7 @@ def main() -> None:
         return
 
     js_api = JsApi()
-    js_api.window = webview.create_window(
+    js_api._window = webview.create_window(
         APP_NAME, f"http://127.0.0.1:{port}/", js_api=js_api, width=1320, height=880, min_size=(900, 600)
     )
     # The pages keep their own preferences (theme, chosen user and accounts) in the WebView's storage.

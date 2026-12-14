@@ -51,3 +51,12 @@ def test_app_info_and_data_folder(client, tmp_path, monkeypatch):
     assert r.status_code == 200 and r.json()["next_data_dir"] == str(chosen.resolve())
     assert chosen.is_dir() and list(chosen.iterdir()) == []  # writable, and the test file was removed
     assert json.loads(settings_file.read_text(encoding="utf-8")) == {"data_dir": str(chosen.resolve())}
+
+
+def test_window_bridge_exposes_no_object_to_the_page():
+    """pywebview walks every public attribute of js_api: a window object there froze the whole app."""
+    from bankparse_api.desktop import JsApi
+
+    bridge = JsApi()
+    bridge._window = object()
+    assert [name for name in vars(bridge) if not name.startswith("_")] == []
