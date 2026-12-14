@@ -3,7 +3,7 @@
  "info": {
   "title": "bankparse",
   "description": "Import French bank statements and browse operations.",
-  "version": "0.1.0"
+  "version": "0.2.0"
  },
  "paths": {
   "/api/categories": {
@@ -1348,6 +1348,69 @@
     }
    }
   },
+  "/api/app/info": {
+   "get": {
+    "tags": [
+     "app"
+    ],
+    "summary": "App Info",
+    "operationId": "app_info_api_app_info_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AppInfo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/app/data-dir": {
+   "put": {
+    "tags": [
+     "app"
+    ],
+    "summary": "Set Data Dir",
+    "description": "Desktop app: the folder holding the database and the PDFs, used from the next start. A folder that already\nholds a bankparse database (``bankparse.db``) reuses it; otherwise a new, empty one is created there.",
+    "operationId": "set_data_dir_api_app_data_dir_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DataDirIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AppInfo"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/health": {
    "get": {
     "summary": "Health",
@@ -2674,6 +2737,41 @@
     "type": "object",
     "title": "AccountUpdate"
    },
+   "AppInfo": {
+    "properties": {
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "desktop": {
+      "type": "boolean",
+      "title": "Desktop"
+     },
+     "data_dir": {
+      "type": "string",
+      "title": "Data Dir"
+     },
+     "next_data_dir": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Data Dir"
+     }
+    },
+    "type": "object",
+    "required": [
+     "version",
+     "desktop",
+     "data_dir",
+     "next_data_dir"
+    ],
+    "title": "AppInfo"
+   },
    "BalanceOut": {
     "properties": {
      "date": {
@@ -3204,6 +3302,21 @@
      "updated"
     ],
     "title": "CategoryUpdateResult"
+   },
+   "DataDirIn": {
+    "properties": {
+     "path": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Path"
+     }
+    },
+    "type": "object",
+    "required": [
+     "path"
+    ],
+    "title": "DataDirIn"
    },
    "DismissIn": {
     "properties": {

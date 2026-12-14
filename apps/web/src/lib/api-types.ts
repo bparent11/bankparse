@@ -318,6 +318,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** App Info */
+        get: operations["app_info_api_app_info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/data-dir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Data Dir
+         * @description Desktop app: the folder holding the database and the PDFs, used from the next start. A folder that already
+         *     holds a bankparse database (``bankparse.db``) reuses it; otherwise a new, empty one is created there.
+         */
+        put: operations["set_data_dir_api_app_data_dir_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -620,6 +658,17 @@ export interface components {
             /** Space Id */
             space_id?: number | null;
         };
+        /** AppInfo */
+        AppInfo: {
+            /** Version */
+            version: string;
+            /** Desktop */
+            desktop: boolean;
+            /** Data Dir */
+            data_dir: string;
+            /** Next Data Dir */
+            next_data_dir: string | null;
+        };
         /** BalanceOut */
         BalanceOut: {
             /**
@@ -780,6 +829,11 @@ export interface components {
         CategoryUpdateResult: {
             /** Updated */
             updated: number;
+        };
+        /** DataDirIn */
+        DataDirIn: {
+            /** Path */
+            path: string;
         };
         /** DismissIn */
         DismissIn: {
@@ -1865,6 +1919,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    app_info_api_app_info_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppInfo"];
+                };
+            };
+        };
+    };
+    set_data_dir_api_app_data_dir_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataDirIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppInfo"];
+                };
             };
             /** @description Validation Error */
             422: {

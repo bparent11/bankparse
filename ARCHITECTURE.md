@@ -9,7 +9,7 @@ This document explains **why** the project is built the way it is, so that a hum
 - Every uploaded operation is **stored persistently and deduplicated**.
 - `bankparse` stays an **independent, publishable PyPI library**. The app depends on it, not the other way around.
 - Operations are categorized by a **local** LLM (Ollama, § 6). The **Prévisions** page projects the balance from hand-entered expected expenses and incomes (§ 4.5).
-- Next step: a Windows desktop app (installer) built from the same code.
+- A **Windows desktop app** (one program + installer) is built from the same code (§ 11). Next steps: publish it (GitHub Releases), an in-app update notice, code signing.
 
 ## 2. Repository layout
 
@@ -42,6 +42,7 @@ apps/api/                 FastAPI + SQLModel + SQLite (package "bankparse-api", 
     config.py, db.py, cli.py
 apps/web/                 Next.js 16 + Tailwind 4 + shadcn/ui (Base UI) + TanStack Query
 docker-compose.yml        api + web, ./data mounted as the data volume
+packaging/desktop/        Windows desktop app: PyInstaller spec, Inno Setup script, build.py, icon (§ 11)
 ```
 
 Private data is never committed (see `.gitignore`): `data/`, `*.db`, `packages/bankparse/tests/fixtures/`, token files.
@@ -259,3 +260,19 @@ An automatic retrieval robot (woob modules, credentials in Windows Credential Ma
 3. Write `parsers/<bank>.py`, returning a `ParsedStatement` with opening and closing balances so the check works.
 4. Register it in `core._PARSERS` and `detect.BANK_NAMES` (and in `core._WORD_LAYOUTS` if it is parsed from word positions), and add its label and color in `apps/web/src/lib/format.ts` and `components/common.tsx`. The legacy `FileFactory` does not need a class: it returns `None` for banks it does not know (add the bank to `LEGACY_BANKS` in the test only if you write one).
 5. Add statements to the fixtures and make `test_real_statements.py` pass. A synthetic test built from word positions (see `tests/test_lcl.py`) documents the layout without committing private data.
+
+## 11. Desktop app (Windows)
+
+Decided with the user (2026-12-14): one program in its own window, an installer, data kept apart from the program so updates never touch it. Published later (GitHub Releases, update notice, signing), not yet.
+
+- **One program, one origin.** `bankparse_api/desktop.py` starts the API (uvicorn, in a thread, `127.0.0.1` only) and shows it in a **pywebview** window (Edge WebView2, part of Windows 11). The web app is **exported to static files** (`npm run build:desktop`: `BANKPARSE_TARGET=desktop` → `output: "export"`; `cacheComponents`/partial prefetching are off there, since partial prerendering cannot be exported, and there are no rewrites) and the API serves them itself (`app_routes.serve_web_pages`, registered after every API route: `/previsions` → `previsions.html`; `/api/…` never falls back to a page; paths cannot leave the folder). Docker and development keep the Next.js server.
+- **Port:** 47613 when free (otherwise any): the pages keep their preferences (theme, user, accounts) in the WebView's `localStorage`, which is per origin, so the port must not change between runs. WebView data: `%LOCALAPPDATA%\Bankparse\webview`.
+- **Data:** `%LOCALAPPDATA%\Bankparse` by default; the **Réglages** page changes it for the next start (`PUT /api/app/data-dir`, desktop only; kept in `%LOCALAPPDATA%\Bankparse\settings.json`; a folder with a `bankparse.db` reuses it, data is not copied). `BANKPARSE_DATA_DIR` still wins. Schema upgrades on update: Alembic (§ 4.1).
+- **One instance per data folder** (lock on `.bankparse.lock`): two would run two categorizations on one base. A second launch shows a message.
+- **No console:** in the bundle, stdout/stderr go to `%LOCALAPPDATA%\Bankparse\bankparse.log`. `BANKPARSE_NO_WINDOW=1` runs the server only (tests of the bundle).
+- **Version:** `bankparse_api.__version__` is the only source (pyproject reads it through hatch; FastAPI, `/api/app/info`, the exe's file properties and the installer name use it). Keep `apps/web/package.json` in step by hand.
+- **Build** (`uv run --group desktop python packaging/desktop/build.py`): web export → PyInstaller one-folder bundle `packaging/desktop/dist/Bankparse/` (`bankparse.spec`: the web pages and the Alembic revision files as data, since Alembic reads them from disk; pdfminer's character maps; pywebview/pythonnet) → Inno Setup installer `dist/Bankparse-Setup-<version>.exe` if `ISCC.exe` is installed. The `desktop` dependency group (pywebview, pyinstaller) is not needed by the API or Docker.
+- **Installer** (`installer.iss`): per user, no administrator rights, `%LOCALAPPDATA%\Programs\Bankparse`, French, Start menu + optional desktop shortcut; a fixed `AppId`, so a newer setup **updates in place** (old program files removed first). It never touches the data folder, even when uninstalling.
+- **Not signed yet:** Windows SmartScreen warns on first launch of the setup ("Informations complémentaires → Exécuter quand même"). Needed before sharing (Azure Trusted Signing or SignPath).
+- Ollama stays a separate, optional install: without it only categorization is unavailable (the Opérations page says so).
+

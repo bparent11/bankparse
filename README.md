@@ -80,6 +80,20 @@ How it guides the model (no hard-coded rules):
 
 Settings (optional environment variables): `BANKPARSE_OLLAMA_URL` (default `http://127.0.0.1:11434`; Docker Compose points to `host.docker.internal`) `BANKPARSE_OLLAMA_FAST_MODEL` (suggested for fast runs, default `gemma4:e2b`) and `BANKPARSE_OLLAMA_MODEL` (suggested for precise runs, default `gemma4:latest`).
 
+## Desktop app (Windows)
+
+The same app as a Windows program in its own window, with an installer. Data stays on the PC, by default in `%LOCALAPPDATA%\Bankparse` (changeable in **Réglages**); updating or uninstalling the program never touches it.
+
+Build it (Node.js, uv, and [Inno Setup](https://jrsoftware.org/isinfo.php) for the installer: `winget install JRSoftware.InnoSetup`):
+
+```bash
+uv run --group desktop python packaging/desktop/build.py
+```
+
+It produces `packaging/desktop/dist/Bankparse/Bankparse.exe` (the program folder) and `packaging/desktop/dist/Bankparse-Setup-<version>.exe` (the installer). The installer is not signed yet: Windows shows a warning the first time (« Informations complémentaires » → « Exécuter quand même »). The version is set in `apps/api/src/bankparse_api/__init__.py`.
+
+Without the installer, from the sources: `npm run build:desktop` in `apps/web`, then `uv run --group desktop python -m bankparse_api.desktop`.
+
 ## Forecasts (Prévisions)
 
 The **Prévisions** page shows the balance to come, from the latest balance read on your statements:
