@@ -2,14 +2,22 @@
 
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useAccountSelection } from "./account-selection";
 import { api, unwrap, type TransactionQuery } from "./api";
 import { spacesKey, useSpace } from "./space";
 
 type SpaceId = number | undefined;
 
+/** The current user and the accounts chosen in the side panel: every data query is scoped by both. */
+function useScope() {
+  const { spaceId, ready } = useSpace();
+  const selection = useAccountSelection();
+  return { spaceId, accountIds: selection.accountIds, ready: ready && selection.ready };
+}
+
 /** Every data key starts with its resource and ends with the space, so a whole resource can be invalidated. */
 export const keys = {
-  summary: (space: SpaceId) => ["summary", space] as const,
+  summary: (space: SpaceId, accounts?: number[]) => ["summary", space, accounts] as const,
   accounts: (space: SpaceId) => ["accounts", space] as const,
   balances: (id: number) => ["balances", id] as const,
   files: (space: SpaceId) => ["files", space] as const,
@@ -17,10 +25,11 @@ export const keys = {
 };
 
 export const useSummary = () => {
-  const { spaceId, ready } = useSpace();
+  const { spaceId, accountIds, ready } = useScope();
   return useQuery({
-    queryKey: keys.summary(spaceId),
-    queryFn: () => unwrap(api.GET("/api/summary", { params: { query: { space_id: spaceId } } })),
+    queryKey: keys.summary(spaceId, accountIds),
+    queryFn: () =>
+      unwrap(api.GET("/api/summary", { params: { query: { space_id: spaceId, account_id: accountIds } } })),
     enabled: ready,
   });
 };
@@ -50,10 +59,10 @@ export const useFiles = () => {
   });
 };
 
-/** Operations of the current space (``space_id`` is added here, callers only pass their filters). */
-export const useTransactions = (filters: Omit<TransactionQuery, "space_id">, enabled = true) => {
-  const { spaceId, ready } = useSpace();
-  const query = { ...filters, space_id: spaceId };
+/** Operations of the current space and chosen accounts (added here, callers only pass their other filters). */
+export const useTransactions = (filters: Omit<TransactionQuery, "space_id" | "account_id">, enabled = true) => {
+  const { spaceId, accountIds, ready } = useScope();
+  const query = { ...filters, space_id: spaceId, account_id: accountIds };
   return useQuery({
     queryKey: keys.transactions(query),
     queryFn: () => unwrap(api.GET("/api/transactions", { params: { query } })),
@@ -65,19 +74,23 @@ export const useTransactions = (filters: Omit<TransactionQuery, "space_id">, ena
 // ---------------------------------------------------------------- categorization (local LLM)
 /** Categories are shared by every space; their operation counts are those of the current space. */
 export const useCategories = () => {
-  const { spaceId, ready } = useSpace();
+  const { spaceId, accountIds, ready } = useScope();
   return useQuery({
-    queryKey: ["categories", spaceId],
-    queryFn: () => unwrap(api.GET("/api/categories", { params: { query: { space_id: spaceId } } })),
+    queryKey: ["categories", spaceId, accountIds],
+    queryFn: () =>
+      unwrap(api.GET("/api/categories", { params: { query: { space_id: spaceId, account_id: accountIds } } })),
     enabled: ready,
   });
 };
 
 export const useCategorizeStatus = () => {
-  const { spaceId, ready } = useSpace();
+  const { spaceId, accountIds, ready } = useScope();
   return useQuery({
-    queryKey: ["categorize", "status", spaceId],
-    queryFn: () => unwrap(api.GET("/api/categorize/status", { params: { query: { space_id: spaceId } } })),
+    queryKey: ["categorize", "status", spaceId, accountIds],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/categorize/status", { params: { query: { space_id: spaceId, account_id: accountIds } } }),
+      ),
     staleTime: 5_000,
     enabled: ready,
   });
@@ -105,15 +118,15 @@ export const useForecastItems = () => {
   });
 };
 
-/** Projected balance until ``endDate``; ``accountIds`` null means every account. */
-export const useForecastProjection = (endDate: string | null, accountIds: number[] | null) => {
-  const { spaceId, ready } = useSpace();
-  const query = { space_id: spaceId, end_date: endDate ?? "", account_id: accountIds ?? undefined };
+/** Projected balance of the chosen accounts until ``endDate``. */
+export const useForecastProjection = (endDate: string | null) => {
+  const { spaceId, accountIds, ready } = useScope();
+  const query = { space_id: spaceId, end_date: endDate ?? "", account_id: accountIds };
   return useQuery({
     queryKey: ["forecast", "projection", query],
     queryFn: () => unwrap(api.GET("/api/forecast/projection", { params: { query } })),
     placeholderData: keepPreviousData,
-    enabled: ready && endDate !== null && (accountIds === null || accountIds.length > 0),
+    enabled: ready && endDate !== null,
   });
 };
 

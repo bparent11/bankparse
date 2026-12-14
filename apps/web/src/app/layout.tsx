@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { WalletCards } from "lucide-react";
 import Link from "next/link";
 
+import { AccountSwitcher } from "@/components/account-switcher";
 import { AppNav } from "@/components/app-nav";
 import { SpaceSwitcher } from "@/components/space-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <ThemeSwitcher className="flex md:hidden" />
               </div>
               <SpaceSwitcher />
+              <AccountSwitcher />
               <AppNav />
               <ThemeSwitcher className="mt-auto hidden pt-4 md:flex" />
             </aside>

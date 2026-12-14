@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AccountSelectionProvider } from "@/lib/account-selection";
 import { SpaceProvider } from "@/lib/space";
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -19,7 +20,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={queryClient}>
         <SpaceProvider>
-          <TooltipProvider>{children}</TooltipProvider>
+          <AccountSelectionProvider>
+            <TooltipProvider>{children}</TooltipProvider>
+          </AccountSelectionProvider>
         </SpaceProvider>
         <Toaster richColors position="bottom-right" />
       </QueryClientProvider>

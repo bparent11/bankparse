@@ -54,6 +54,8 @@ Each person gets their own **user** in the app: their accounts, operations, file
 - A wrongly placed account can be moved with its ✏️ button on the **Comptes** page.
 - Command line: `uv run bankparse-app import <folder> --user "Prénom Nom"`.
 
+Under the user, **« Comptes affichés »** chooses the accounts shown on every page (overview, operations and their export, categories, categorization runs, accounts, files, forecasts). The choice is remembered per user; an account imported later is shown.
+
 Users are for tidiness, not security: there is no password.
 
 ## Categorization with a local LLM
@@ -83,7 +85,7 @@ Settings (optional environment variables): `BANKPARSE_OLLAMA_URL` (default `http
 The **Prévisions** page shows the balance to come, from the latest balance read on your statements:
 
 - Enter expected **expenses or incomes** by hand: reason, amount, category, account (or every account), date, and for a recurring one its frequency (week, month, quarter, year) and duration (an end date, a number of occurrences, or no end).
-- Choose the **horizon** (3 months, 6 months, 1 year, 5 years or any date) and the **accounts**: the page shows the balance at that date, the lowest point, the curve and the totals per category.
+- Choose the **horizon** (3 months, 6 months, 1 year, 5 years or any date); the **accounts** are those chosen in the side panel: the page shows the balance at that date, the lowest point, the curve and the totals per category.
 - Only occurrences **after the latest statement balance** count, so nothing already in a statement is counted twice.
 - **Suggestions**: operations that come back regularly in your statements (same merchant, at least 3 weeks / 3 months / 2 years in a row, within a few days, amount within 10 %) are proposed by fixed rules, never by the LLM. Nothing is added without you: « Ajouter… » opens the form prefilled, « × » hides the suggestion.
 

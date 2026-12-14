@@ -46,10 +46,16 @@ def mark_interrupted_jobs() -> None:
 
 
 def candidates_query(
-    mode: str, date_from: dt.date | None = None, date_to: dt.date | None = None, space_id: int | None = None
+    mode: str,
+    date_from: dt.date | None = None,
+    date_to: dt.date | None = None,
+    space_id: int | None = None,
+    account_ids: list[int] | None = None,
 ):
     """Operations a run will process (also used to show the count before starting)."""
     stmt = select(Transaction)
+    if account_ids is not None:
+        stmt = stmt.where(col(Transaction.account_id).in_(account_ids))
     if space_id is not None:
         stmt = stmt.join(Account, col(Transaction.account_id) == col(Account.id)).where(Account.space_id == space_id)
     if mode == "new":
@@ -65,6 +71,12 @@ def candidates_query(
     return stmt.order_by(col(Transaction.operation_date).desc(), col(Transaction.id).desc())
 
 
+def job_accounts(job: CategorizationJob) -> list[int] | None:
+    if job.account_ids is None:
+        return None
+    return [int(a) for a in job.account_ids.split(",") if a]
+
+
 def start_job(
     model: str,
     mode: str = "new",
@@ -73,6 +85,7 @@ def start_job(
     batch_size: int = 1,
     background: bool = True,
     space_id: int | None = None,
+    account_ids: list[int] | None = None,
 ) -> int:
     if mode not in MODES:
         raise ValueError(mode)
@@ -83,6 +96,7 @@ def start_job(
             mode=mode, model=model, date_from=date_from, date_to=date_to, batch_size=max(1, min(batch_size, 20)),
             include_unknown=mode == "all",
             space_id=space_id,
+            account_ids=None if account_ids is None else ",".join(map(str, account_ids)),
             message="Préparation…",
         )
         session.add(job)
@@ -122,7 +136,7 @@ def run_job(job_id: int) -> None:
 
         try:
             mode = job.mode or "new"
-            operations = list(session.exec(candidates_query(mode, job.date_from, job.date_to, job.space_id)).all())
+            operations = list(session.exec(candidates_query(mode, job.date_from, job.date_to, job.space_id, job_accounts(job))).all())
             save(total=len(operations), message="Préparation…")
             if not operations:
                 save("Rien à catégoriser pour ce choix.", status="done", finished_at=utcnow())

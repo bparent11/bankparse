@@ -122,6 +122,7 @@ class CategorizationJob(SQLModel, table=True):
     message: str | None = None
     cancel_requested: bool = False
     space_id: int | None = Field(default=None, index=True)
+    account_ids: str | None = None  # accounts of this run, comma-separated (None: every account of the space)
     started_at: dt.datetime = Field(default_factory=utcnow)
     finished_at: dt.datetime | None = None
 

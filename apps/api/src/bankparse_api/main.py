@@ -18,10 +18,12 @@ from bankparse_api.forecast.routes import router as forecast_router
 from bankparse_api.ingest import ImportResult, import_pdf, process, remove_file_data
 from bankparse_api.models import Account, Balance, Space, StatementFile, Transaction, TransactionSource
 from bankparse_api.queries import (
+    AccountIds,
     SortField,
     SpaceId,
     TransactionFilters,
     account_label,
+    file_ids_of_accounts,
     filtered_query,
     order_by,
     transaction_filters,
@@ -157,8 +159,12 @@ def upload(
 
 
 # ---------------------------------------------------------------- files
-def _file_out(record: StatementFile, count: int) -> FileOut:
-    return FileOut(**record.model_dump(exclude={"sha256", "stored_path", "parser_version"}), transaction_count=count)
+def _file_out(record: StatementFile, count: int, account_ids: list[int] | None = None) -> FileOut:
+    return FileOut(
+        **record.model_dump(exclude={"sha256", "stored_path", "parser_version"}),
+        transaction_count=count,
+        account_ids=account_ids or [],
+    )
 
 
 @app.get("/api/files", response_model=list[FileOut])
@@ -175,7 +181,13 @@ def list_files(session: SessionDep, space_id: SpaceId = None) -> list[FileOut]:
     records = session.exec(
         stmt.order_by(col(StatementFile.statement_date).desc(), col(StatementFile.id).desc())
     ).all()
-    return [_file_out(r, counts.get(r.id, 0)) for r in records]
+    links = select(TransactionSource.file_id, Transaction.account_id).join(
+        Transaction, col(Transaction.id) == col(TransactionSource.transaction_id)
+    ).union(select(Balance.file_id, Balance.account_id))
+    accounts_of: dict[int, set[int]] = {}
+    for file_id, account_id in session.exec(links).all():
+        accounts_of.setdefault(file_id, set()).add(account_id)
+    return [_file_out(r, counts.get(r.id, 0), sorted(accounts_of.get(r.id, ()))) for r in records]
 
 
 @app.delete("/api/files/{file_id}", status_code=204)
@@ -359,8 +371,10 @@ def _attachment(filename: str) -> dict:
 
 # ---------------------------------------------------------------- summary
 @app.get("/api/summary", response_model=Summary)
-def summary(session: SessionDep, space_id: SpaceId = None) -> Summary:
+def summary(session: SessionDep, space_id: SpaceId = None, account_id: AccountIds = None) -> Summary:
     def in_space(stmt):
+        if account_id is not None:
+            stmt = stmt.where(col(Transaction.account_id).in_(account_id))
         if space_id is None:
             return stmt
         return stmt.join(Account, col(Transaction.account_id) == col(Account.id)).where(Account.space_id == space_id)
@@ -389,6 +403,9 @@ def summary(session: SessionDep, space_id: SpaceId = None) -> Summary:
     if space_id is not None:
         accounts = accounts.where(Account.space_id == space_id)
         files = files.where(StatementFile.space_id == space_id)
+    if account_id is not None:
+        accounts = accounts.where(col(Account.id).in_(account_id))
+        files = files.where(col(StatementFile.id).in_(file_ids_of_accounts(account_id)))
     return Summary(
         accounts=session.exec(accounts).one(),
         transactions=n_tx,

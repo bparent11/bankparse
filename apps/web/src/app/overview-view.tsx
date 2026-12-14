@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCompactEUR, formatDate, formatEUR, formatMonth } from "@/lib/format";
+import { useAccountSelection } from "@/lib/account-selection";
 import { useAccounts, useSummary } from "@/lib/queries";
 
 const chartConfig = {
@@ -27,6 +28,7 @@ const chartConfig = {
 export function OverviewView() {
   const summary = useSummary();
   const accounts = useAccounts();
+  const { selection, isSelected } = useAccountSelection();
 
   if (summary.error) return <ErrorMessage error={summary.error} />;
   if (summary.isPending)
@@ -43,7 +45,7 @@ export function OverviewView() {
     );
 
   const s = summary.data;
-  if (s.transactions === 0)
+  if (s.transactions === 0 && selection === null)
     return (
       <>
         <PageHeader title="Bienvenue 👋" description="Vos relevés bancaires, enfin lisibles." />
@@ -128,7 +130,7 @@ export function OverviewView() {
         </CardHeader>
         <CardContent>
           <ul className="divide-y">
-            {accounts.data?.map((a) => (
+            {accounts.data?.filter((a) => isSelected(a.id)).map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0">
                   <Link href={`/operations?account=${a.id}`} className="block truncate font-medium hover:underline">

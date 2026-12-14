@@ -12,7 +12,7 @@
      "categorization"
     ],
     "summary": "List Categories",
-    "description": "Categories are shared by every space; the operation counts are those of ``space_id``.",
+    "description": "Categories are shared by every space; the operation counts are those of ``space_id`` (and accounts).",
     "operationId": "list_categories_api_categories_get",
     "parameters": [
      {
@@ -32,6 +32,27 @@
        "title": "Space Id"
       },
       "description": "Space (one per account holder); omitted: every space"
+     },
+     {
+      "name": "account_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Accounts; omitted: every account",
+       "title": "Account Id"
+      },
+      "description": "Accounts; omitted: every account"
      }
     ],
     "responses": {
@@ -622,6 +643,27 @@
        "title": "Space Id"
       },
       "description": "Space (one per account holder); omitted: every space"
+     },
+     {
+      "name": "account_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Accounts; omitted: every account",
+       "title": "Account Id"
+      },
+      "description": "Accounts; omitted: every account"
      }
     ],
     "responses": {
@@ -722,6 +764,27 @@
        "title": "Space Id"
       },
       "description": "Space (one per account holder); omitted: every space"
+     },
+     {
+      "name": "account_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Accounts; omitted: every account",
+       "title": "Account Id"
+      },
+      "description": "Accounts; omitted: every account"
      }
     ],
     "responses": {
@@ -2415,6 +2478,27 @@
        "title": "Space Id"
       },
       "description": "Space (one per account holder); omitted: every space"
+     },
+     {
+      "name": "account_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Accounts; omitted: every account",
+       "title": "Account Id"
+      },
+      "description": "Accounts; omitted: every account"
      }
     ],
     "responses": {
@@ -2866,6 +2950,20 @@
        }
       ],
       "title": "Space Id"
+     },
+     "account_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Ids"
      }
     },
     "type": "object",
@@ -3198,6 +3296,14 @@
      "transaction_count": {
       "type": "integer",
       "title": "Transaction Count"
+     },
+     "account_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Account Ids",
+      "default": []
      }
     },
     "type": "object",

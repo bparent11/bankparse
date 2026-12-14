@@ -18,6 +18,20 @@ Source = Literal["user", "rule", "llm", "validated", "none"]
 
 
 SpaceId = Annotated[int | None, Query(description="Space (one per account holder); omitted: every space")]
+# The accounts chosen in the app's side panel, for every page; omitted: every account.
+AccountIds = Annotated[list[int] | None, Query(description="Accounts; omitted: every account")]
+
+
+def file_ids_of_accounts(account_ids: list[int]):
+    """Subquery: statement files that brought operations or balances of these accounts."""
+    from bankparse_api.models import Balance, TransactionSource
+
+    return (
+        select(TransactionSource.file_id)
+        .join(Transaction, col(Transaction.id) == col(TransactionSource.transaction_id))
+        .where(col(Transaction.account_id).in_(account_ids))
+        .union(select(Balance.file_id).where(col(Balance.account_id).in_(account_ids)))
+    )
 
 
 @dataclass
