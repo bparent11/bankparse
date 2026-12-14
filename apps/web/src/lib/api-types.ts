@@ -211,6 +211,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/forecast/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Items */
+        get: operations["list_items_api_forecast_items_get"];
+        put?: never;
+        /** Create Item */
+        post: operations["create_item_api_forecast_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forecast/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Item */
+        put: operations["update_item_api_forecast_items__item_id__put"];
+        post?: never;
+        /** Delete Item */
+        delete: operations["delete_item_api_forecast_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forecast/projection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Projection */
+        get: operations["projection_api_forecast_projection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forecast/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggestions */
+        get: operations["suggestions_api_forecast_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forecast/suggestions/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Suggestion */
+        post: operations["dismiss_suggestion_api_forecast_suggestions_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forecast/suggestions/dismissed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Restore Suggestions
+         * @description Show the dismissed suggestions again.
+         */
+        delete: operations["restore_suggestions_api_forecast_suggestions_dismissed_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -648,6 +755,13 @@ export interface components {
             /** Description */
             description?: string | null;
         };
+        /** CategoryTotal */
+        CategoryTotal: {
+            /** Category */
+            category: string;
+            /** Total */
+            total: number;
+        };
         /** CategoryUpdate */
         CategoryUpdate: {
             /** Category */
@@ -664,6 +778,13 @@ export interface components {
         CategoryUpdateResult: {
             /** Updated */
             updated: number;
+        };
+        /** DismissIn */
+        DismissIn: {
+            /** Space Id */
+            space_id: number;
+            /** Key */
+            key: string;
         };
         /** FileOut */
         FileOut: {
@@ -690,6 +811,103 @@ export interface components {
             check_ok: boolean | null;
             /** Transaction Count */
             transaction_count: number;
+        };
+        /** ForecastItemIn */
+        ForecastItemIn: {
+            /** Label */
+            label: string;
+            /** Amount */
+            amount: number;
+            /** Category */
+            category?: string | null;
+            /** Account Id */
+            account_id?: number | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Frequency
+             * @default once
+             * @enum {string}
+             */
+            frequency: "once" | "weekly" | "monthly" | "quarterly" | "yearly";
+            /** End Date */
+            end_date?: string | null;
+            /** Occurrences */
+            occurrences?: number | null;
+            /** Suggestion Key */
+            suggestion_key?: string | null;
+        };
+        /** ForecastItemOut */
+        ForecastItemOut: {
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+            /** Amount */
+            amount: number;
+            /** Category */
+            category: string | null;
+            /** Account Id */
+            account_id: number | null;
+            /** Account Label */
+            account_label: string | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "once" | "weekly" | "monthly" | "quarterly" | "yearly";
+            /** End Date */
+            end_date: string | null;
+            /** Occurrences */
+            occurrences: number | null;
+            /** Last Date */
+            last_date: string | null;
+            /** Suggestion Key */
+            suggestion_key: string | null;
+        };
+        /** ForecastProjection */
+        ForecastProjection: {
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Start Balance */
+            start_balance: number;
+            /** End Balance */
+            end_balance: number;
+            /** Income */
+            income: number;
+            /** Expense */
+            expense: number;
+            /** Min Balance */
+            min_balance: number;
+            /**
+             * Min Balance Date
+             * Format: date
+             */
+            min_balance_date: string;
+            /** Accounts */
+            accounts: components["schemas"]["StartBalanceOut"][];
+            /** Points */
+            points: components["schemas"]["ProjectionPoint"][];
+            /** By Category */
+            by_category: components["schemas"]["CategoryTotal"][];
+            /** By Item */
+            by_item: components["schemas"]["ItemTotal"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -752,6 +970,15 @@ export interface components {
             /** Size Gb */
             size_gb: number;
         };
+        /** ItemTotal */
+        ItemTotal: {
+            /** Item Id */
+            item_id: number;
+            /** Count */
+            count: number;
+            /** Total */
+            total: number;
+        };
         /** MonthTotal */
         MonthTotal: {
             /** Month */
@@ -760,6 +987,16 @@ export interface components {
             credit: number;
             /** Debit */
             debit: number;
+        };
+        /** ProjectionPoint */
+        ProjectionPoint: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Balance */
+            balance: number;
         };
         /** SimilarOut */
         SimilarOut: {
@@ -783,6 +1020,60 @@ export interface components {
         SpaceUpdate: {
             /** Name */
             name: string;
+        };
+        /** StartBalanceOut */
+        StartBalanceOut: {
+            /** Account Id */
+            account_id: number;
+            /** Label */
+            label: string;
+            /** Bank Code */
+            bank_code: string;
+            /** Balance */
+            balance: number | null;
+            /** Date */
+            date: string | null;
+        };
+        /** SuggestionList */
+        SuggestionList: {
+            /** Items */
+            items: components["schemas"]["SuggestionOut"][];
+            /** Dismissed */
+            dismissed: number;
+        };
+        /** SuggestionOut */
+        SuggestionOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Example Label */
+            example_label: string;
+            /** Amount */
+            amount: number;
+            /** Category */
+            category: string | null;
+            /** Account Id */
+            account_id: number;
+            /** Account Label */
+            account_label: string;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "once" | "weekly" | "monthly" | "quarterly" | "yearly";
+            /**
+             * Next Date
+             * Format: date
+             */
+            next_date: string;
+            /**
+             * Last Date
+             * Format: date
+             */
+            last_date: string;
+            /** Count */
+            count: number;
         };
         /** Summary */
         Summary: {
@@ -1303,6 +1594,264 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_items_api_forecast_items_get: {
+        parameters: {
+            query?: {
+                /** @description Space (one per account holder); omitted: every space */
+                space_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_item_api_forecast_items_post: {
+        parameters: {
+            query: {
+                space_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastItemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_item_api_forecast_items__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastItemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_item_api_forecast_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    projection_api_forecast_projection_get: {
+        parameters: {
+            query: {
+                end_date: string;
+                /** @description Space (one per account holder); omitted: every space */
+                space_id?: number | null;
+                /** @description Accounts (omitted: every account) */
+                account_id?: number[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastProjection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggestions_api_forecast_suggestions_get: {
+        parameters: {
+            query?: {
+                /** @description Space (one per account holder); omitted: every space */
+                space_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_suggestion_api_forecast_suggestions_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_suggestions_api_forecast_suggestions_dismissed_delete: {
+        parameters: {
+            query: {
+                space_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

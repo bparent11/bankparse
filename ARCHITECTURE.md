@@ -5,10 +5,11 @@ This document explains **why** the project is built the way it is, so that a hum
 ## 1. Goal and constraints
 
 - Extract operations from the PDF statements of French banks and make them browsable in an app.
-- **Single user, local only.** Bank data must never leave the machine: no login, no cloud, Docker ports bound to `127.0.0.1`.
+- **Local only.** Bank data must never leave the machine: no login, no cloud, Docker ports bound to `127.0.0.1`. Several people can share the app, each with their own space (§ 4.4).
 - Every uploaded operation is **stored persistently and deduplicated**.
 - `bankparse` stays an **independent, publishable PyPI library**. The app depends on it, not the other way around.
-- Next step (not done yet): automatic categorization with a **local** LLM (Ollama). The `transaction.category` / `category_source` columns are already there.
+- Operations are categorized by a **local** LLM (Ollama, § 6). The **Prévisions** page projects the balance from hand-entered expected expenses and incomes (§ 4.5).
+- Next step: a Windows desktop app (installer) built from the same code.
 
 ## 2. Repository layout
 
@@ -34,6 +35,10 @@ apps/api/                 FastAPI + SQLModel + SQLite (package "bankparse-api", 
     models.py             database tables
     queries.py            transaction filters shared by the list and export endpoints
     schemas.py            response models (they drive the generated TypeScript types)
+    spaces.py             one space per account holder (§ 4.4)
+    categorize/           local LLM categorization (§ 6)
+    forecast/             Prévisions: items, projection, suggestions (§ 4.5)
+    migrate.py, migrations/   Alembic schema upgrades, run at startup (§ 4.1)
     config.py, db.py, cli.py
 apps/web/                 Next.js 16 + Tailwind 4 + shadcn/ui (Base UI) + TanStack Query
 docker-compose.yml        api + web, ./data mounted as the data volume
@@ -142,7 +147,11 @@ The text is compared after `unidecode` + upper-case, and the spaces are removed 
   - `transaction` (with a unique `fingerprint`);
   - `transactionsource` (many-to-many link between operations and files);
   - `balance` (unique on account + date).
-- There are no migrations yet: `create_all` runs at startup. **If you change the schema, add Alembic or delete the dev database.**
+- **Schema upgrades: Alembic**, run at startup by `migrate.upgrade` (no `alembic.ini`; `migrations/env.py` uses the app's connection, `render_as_batch` for SQLite). Revisions are numbered `0001`, `0002`…; `0001` is the baseline, the schema the app had when Alembic was introduced (2026-12).
+  - A database created before Alembic (tables but no `alembic_version`) is first brought to the **baseline** schema (missing tables created, missing nullable columns added, as the old `add_missing_columns` did), using the schema of revision 0001 (never the current models, so later migrations still apply), then stamped `0001` and upgraded.
+  - **If you change `models.py`, add a migration:** `uv run python -m bankparse_api.migrate revision "message"`, then read and adjust it. `test_migrate.py` fails when the models and the migrations differ.
+  - Users of a future desktop app will upgrade with their data in place: a migration must never lose data.
+  - `spaces.migrate` (data only, idempotent) still runs after the schema upgrade.
 
 ### 4.2 Deduplication (`ingest.py`)
 
@@ -154,7 +163,7 @@ Balance snapshots keep the first file that provided them. Deleting that file del
 
 ### 4.3 Endpoints
 
-`/api/spaces` (list, PATCH name), `/api/uploads`, `/api/files` (list, delete, reparse, reparse-all), `/api/accounts` (list, PATCH label or space, balances), `/api/transactions` (filters, pagination, sorting, sums), `/api/transactions/export?format=csv|xlsx|json`, `/api/summary`. The interactive docs are at `/docs`.
+`/api/spaces` (list, PATCH name), `/api/uploads`, `/api/files` (list, delete, reparse, reparse-all), `/api/accounts` (list, PATCH label or space, balances), `/api/transactions` (filters, pagination, sorting, sums), `/api/transactions/export?format=csv|xlsx|json`, `/api/summary`, `/api/forecast/…` (§ 4.5). The interactive docs are at `/docs`.
 
 - The CSV export targets French Excel: `;` separator, decimal comma, UTF-8 with BOM.
 - Parsing is CPU-bound, so the route handlers are plain `def` functions. FastAPI runs them in its thread pool.
@@ -167,10 +176,23 @@ Several people can use the same app: each **user** (account holder) gets a **spa
 - **Automatic detection (no choice):** the holder name read on the statement (`ParsedStatement.owner`) gives the space. Banks write it in different orders ("Parent Benjamin" at CA and Boursorama, "Benjamin Parent" at CM), so the key `owner_key` ignores case, accents and word order (`benjamin parent`). A new holder creates a space (`ImportResult.space_created`, shown on the Import page).
 - **An account never changes space by itself:** it keeps the space it was created in, so a manual move (`PATCH /api/accounts/{id}` with `space_id`, "Modifier le compte" in the app) sticks. Its statement files follow it.
 - **Holder not readable:** the statement goes to the space of one of its known accounts; otherwise to a "Titulaire inconnu" space. **A file always belongs to exactly one user:** an unreadable or unsupported file goes to the user chosen at import, else to the user shown in the app (`fallback_space_id`); files left without one by older versions go to the first user at startup.
-- **Scope:** accounts, operations, balances, files, `merchantrule` (unique on space + key), `correction` and `categorizationjob` belong to a space. **Categories are shared** (their counts are per space). One categorization runs at a time for the whole app (one local Ollama).
+- **Scope:** accounts, operations, balances, files, `merchantrule` (unique on space + key), `correction`, `categorizationjob`, `forecastitem` and `forecastdismissal` belong to a space (forecast items linked to an account follow it when it is moved). **Categories are shared** (their counts are per space). One categorization runs at a time for the whole app (one local Ollama).
 - **API:** list endpoints take an optional `space_id` query parameter; **omitted, they return every space** (CLI, tests). The web app always sends it: `lib/space.tsx` holds the current space (remembered in `localStorage`), `lib/queries.ts` adds it to every query and cache key, and the user selector is `components/space-switcher.tsx`. Spaces detected automatically and left with no account are not listed; spaces added by hand are.
 - **Upgrade:** `spaces.migrate` (startup, idempotent) creates the spaces of existing accounts, attaches files, rules, corrections and jobs to them, and replaces the old unique index on `merchantrule.merchant_key` with one on `(space_id, merchant_key)`.
 - **Not a security boundary:** there is no login. Anyone using the app can switch spaces, and the SQLite file holds everything.
+
+### 4.5 Forecasts — Prévisions (`forecast/`)
+
+Design validated with the user (2026-12-14).
+
+- **Items** (`forecastitem`, per space): reason (`label`), signed `amount_cents`, optional `category` (shared categories), optional `account_id` (none = every account; no foreign key, since accounts are deleted with their last statement: the item then applies to every account), `start_date`, `frequency` (`once|weekly|monthly|quarterly|yearly`) and, for recurring items, either `end_date` or `occurrences` (neither: no end). `schedule.py` computes the dates: months are added to the start date (`relativedelta`), so the 31st becomes the end of shorter months without drifting.
+- **Projection** (`projection.py`, `GET /api/forecast/projection?end_date&account_id…`):
+  - start: the **latest statement balance** of each selected account (accounts with no balance are listed, not counted); the projection starts at the most recent of these dates;
+  - **only occurrences after the balance date count**: after the account's own balance date for a linked item, after the start date for an "every account" item. Nothing is matched against real operations: what a statement already contains is simply never counted twice;
+  - with an account filter, only the items linked to the selected accounts count ("every account" items need every account);
+  - returns the balance after each day with occurrences (a step curve), the lowest point, totals in/out, per category and per item.
+- **Suggestions** (`suggestions.py`, `GET /api/forecast/suggestions`): **fixed rules, never the LLM**, and **never applied automatically**. Operations grouped by account, `merchant_key` (from `categorize/merchant.py`) and direction; from the latest one backwards, a chain of occurrences each one period apart (weekly ±1 day, monthly ±5 days, yearly ±5 days; weekly is tried first, else a weekly series also looks monthly) with an amount within ±10 % of the latest; at least 3 weeks / 3 months / 2 years; latest occurrence less than 2 periods before the latest imported operation. Proposed amount: the median of the chain; next date: one period after the latest. The user adds one through the prefilled form (the item keeps `suggestion_key`, so it is not proposed again) or dismisses it (`forecastdismissal`; « réafficher » clears them). Bills whose amount varies more than 10 % (energy) are not proposed: enter them by hand.
+- **Web:** `app/previsions/` (horizon buttons + date, account multi-select, tiles, step chart with recharts, items, suggestions, starting balances with a warning when a balance is more than 90 days older than the most recent one, e.g. a closed account). Today's date is read with `useSyncExternalStore` (null on the server), so the prerendered shell never contains a date.
 
 ## 5. The web app (`apps/web`)
 
@@ -198,7 +220,7 @@ Design validated with the user after a first version based on per-merchant memor
 - **Runs** (`runner.py`, one at a time, cancellable): options chosen in the launch dialog: `model` (any installed Ollama model, `/api/categorize/status` lists them), `mode` (`new` = never categorized, `all` = everything except `user`/`rule` sources), optional period, and `batch_size` (1 = precise, 10 = fast: several independent operations per request, the prompt is read once). Each operation records `category_source` (`user` | `rule` | `llm`) and `category_model`.
 - **Measured on the user's laptop** (Ryzen 7 7735HS, CPU only; 30 fictitious operations with known answers, same prompt): gemma4:latest precise 30/30 at 5.5 s/op, fast 29/30 at 2.0 s/op (~1 h for 2 000 operations); gemma4:e2b precise 27/30 at 2.1 s/op, fast 24/30 at 0.7 s/op. Prompt reading dominates (~480 tokens re-read on every request: Ollama does not reuse it for Gemma 4), hence the batch option. Defaults: the fast option suggests a small model (`BANKPARSE_OLLAMA_FAST_MODEL`, gemma4:e2b; smallest installed otherwise) with batches of 10, the precise option a bigger one (`BANKPARSE_OLLAMA_MODEL`, gemma4:latest; largest installed otherwise), one operation per request. Fast is preselected for the very first run, precise afterwards; the user can pick any installed model.
 - **Ollama call** (`ollama.py`): `/api/chat`, `think: false` (Gemma 4 otherwise reasons ~500 tokens), `temperature: 0`, JSON-Schema `format` whose `enum` forces a valid category (and ids in batch mode). Unusable answer → `Inconnu`.
-- **Schema upgrades:** `db.add_missing_columns` adds new nullable columns to existing SQLite databases at startup (no migration tool yet; a NOT NULL column would require a real migration). At startup: default categories get their description, past manual choices become corrections (`backfill_corrections`), LLM answers memorized by the first version are dropped (`forget_llm_memory`).
+- **Schema upgrades:** Alembic since 2026-12 (§ 4.1). At startup: default categories get their description, past manual choices become corrections (`backfill_corrections`), LLM answers memorized by the first version are dropped (`forget_llm_memory`).
 - **Import & re-analysis** (`ingest.py`): user rules apply to new imports; categories are kept by fingerprint when a statement is re-analysed.
 - **Docker:** the API container reaches the host's Ollama via `host.docker.internal` (verified).
 - **Privacy:** only a local Ollama URL is supported. Never send labels to an external API.

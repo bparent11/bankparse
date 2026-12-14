@@ -14,6 +14,11 @@ export type ImportResult = Schemas["ImportResultOut"];
 export type Summary = Schemas["Summary"];
 export type Balance = Schemas["BalanceOut"];
 export type Space = Schemas["SpaceOut"];
+export type ForecastItem = Schemas["ForecastItemOut"];
+export type ForecastItemInput = Schemas["ForecastItemIn"];
+export type ForecastProjection = Schemas["ForecastProjection"];
+export type ForecastSuggestion = Schemas["SuggestionOut"];
+export type Frequency = ForecastItem["frequency"];
 
 export type TransactionQuery = NonNullable<paths["/api/transactions"]["get"]["parameters"]["query"]>;
 

@@ -274,29 +274,6 @@ def test_previous_manual_choices_become_examples(data, llm):
         assert (example.label, example.category, example.reason) == ("VIR SEPA LOYER", "Abonnements", None)
 
 
-def test_existing_database_gets_new_columns(tmp_path):
-    """A database created by an older version (columns missing) is upgraded in place."""
-    import sqlite3
-
-    from bankparse_api.db import add_missing_columns
-    from sqlalchemy import create_engine
-    from sqlmodel import SQLModel
-
-    path = tmp_path / "old.db"
-    engine = create_engine(f"sqlite:///{path}")
-    SQLModel.metadata.create_all(engine)
-    engine.dispose()
-    with sqlite3.connect(path) as conn:  # simulate the previous version
-        conn.execute("ALTER TABLE categorizationjob DROP COLUMN model")
-        conn.execute('ALTER TABLE "transaction" DROP COLUMN category_model')
-        conn.execute("ALTER TABLE category DROP COLUMN description")
-    add_missing_columns(create_engine(f"sqlite:///{path}"))
-    with sqlite3.connect(path) as conn:
-        assert "model" in {r[1] for r in conn.execute("PRAGMA table_info(categorizationjob)")}
-        assert "category_model" in {r[1] for r in conn.execute('PRAGMA table_info("transaction")')}
-        assert "description" in {r[1] for r in conn.execute("PRAGMA table_info(category)")}
-
-
 def test_fast_mode_sends_several_operations_per_request(data, llm):
     upload(data, ("d.pdf", b"%PDF-D"))
     j = job(run(batch_size=10))
