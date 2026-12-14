@@ -19,8 +19,6 @@ class Settings:
         web_dir = os.environ.get("BANKPARSE_WEB_DIR")
         self.web_dir = Path(web_dir).resolve() if web_dir else None
         self.desktop = os.environ.get("BANKPARSE_DESKTOP") == "1"
-        settings_file = os.environ.get("BANKPARSE_SETTINGS_FILE")  # desktop: where the chosen data folder is kept
-        self.settings_file = Path(settings_file) if settings_file else None
 
 
 @lru_cache

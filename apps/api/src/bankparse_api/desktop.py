@@ -1,8 +1,8 @@
 """Desktop app: the API and the web pages in one program, shown in its own window (pywebview, Edge WebView2).
 
-- Data: ``%LOCALAPPDATA%\\Bankparse`` by default, or the folder chosen in the app (Réglages), kept in
-  ``%LOCALAPPDATA%\\Bankparse\\settings.json``. BANKPARSE_DATA_DIR still wins (development).
-- The server listens on 127.0.0.1 only, on a free port; it stops when the window is closed.
+- Data: always ``%LOCALAPPDATA%\\Bankparse`` (the user's choice: no other folder can be chosen). Only when run
+  from the sources (development, tests) BANKPARSE_DATA_DIR can point elsewhere.
+- The server listens on 127.0.0.1 only; it stops when the window is closed.
 - One instance at a time per data folder (a second one would run a second categorization on the same base).
 
 Run from the sources (after ``npm run build:desktop`` in apps/web):
@@ -12,7 +12,6 @@ The installer is built by packaging/desktop/build.py.
 
 from __future__ import annotations
 
-import json
 import os
 import socket
 import sys
@@ -24,7 +23,7 @@ APP_NAME = "Bankparse"
 
 
 def app_home() -> Path:
-    """Where the app keeps its settings (and its data by default)."""
+    """Where the desktop app keeps its data, its log and the window's storage."""
     base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
     return Path(base) / APP_NAME
 
@@ -41,14 +40,10 @@ def web_dir() -> Path:
     return Path(__file__).resolve().parents[4] / "apps" / "web" / "out"
 
 
-def data_dir(settings_file: Path) -> Path:
-    if os.environ.get("BANKPARSE_DATA_DIR"):
+def data_dir() -> Path:
+    if not FROZEN and os.environ.get("BANKPARSE_DATA_DIR"):  # development only
         return Path(os.environ["BANKPARSE_DATA_DIR"])
-    try:
-        chosen = json.loads(settings_file.read_text(encoding="utf-8")).get("data_dir")
-    except (OSError, ValueError, AttributeError):
-        chosen = None
-    return Path(chosen) if chosen else app_home()
+    return app_home()
 
 
 def choose_port() -> int:
@@ -90,30 +85,12 @@ def single_instance(folder: Path):
     return handle
 
 
-class JsApi:
-    """Functions the web pages can call (``window.pywebview.api``).
-
-    pywebview exposes every public attribute to the page, walking into objects: the window must stay private
-    (leading underscore), otherwise it walks the .NET window object endlessly and the whole app freezes.
-    """
-
-    def __init__(self) -> None:
-        self._window = None
-
-    def choose_folder(self) -> str | None:
-        import webview
-
-        result = self._window.create_file_dialog(webview.FileDialog.FOLDER) if self._window else None
-        return result[0] if result else None
-
-
 def main() -> None:
     if FROZEN:  # no console: keep messages in a log file (uvicorn and logging need a stream)
         app_home().mkdir(parents=True, exist_ok=True)
         log = open(app_home() / "bankparse.log", "w", encoding="utf-8", buffering=1)  # noqa: SIM115
         sys.stdout = sys.stderr = log
-    settings_file = app_home() / "settings.json"
-    folder = data_dir(settings_file)
+    folder = data_dir()
     lock = single_instance(folder)
     if lock is None:
         message_box(f"{APP_NAME} est déjà ouvert.")
@@ -121,7 +98,6 @@ def main() -> None:
 
     os.environ["BANKPARSE_DATA_DIR"] = str(folder)
     os.environ["BANKPARSE_DESKTOP"] = "1"
-    os.environ["BANKPARSE_SETTINGS_FILE"] = str(settings_file)
     os.environ.setdefault("BANKPARSE_WEB_DIR", str(web_dir()))
 
     import uvicorn
@@ -146,10 +122,7 @@ def main() -> None:
         thread.join()
         return
 
-    js_api = JsApi()
-    js_api._window = webview.create_window(
-        APP_NAME, f"http://127.0.0.1:{port}/", js_api=js_api, width=1320, height=880, min_size=(900, 600)
-    )
+    webview.create_window(APP_NAME, f"http://127.0.0.1:{port}/", width=1320, height=880, min_size=(900, 600))
     # The pages keep their own preferences (theme, chosen user and accounts) in the WebView's storage.
     webview.start(private_mode=False, storage_path=str(app_home() / "webview"))
 

@@ -82,7 +82,7 @@ Settings (optional environment variables): `BANKPARSE_OLLAMA_URL` (default `http
 
 ## Desktop app (Windows)
 
-The same app as a Windows program in its own window, with an installer. Data stays on the PC, by default in `%LOCALAPPDATA%\Bankparse` (changeable in **Réglages**); updating or uninstalling the program never touches it.
+The same app as a Windows program in its own window, with an installer. Data always stays on the PC in `%LOCALAPPDATA%\Bankparse` (shown in **Réglages**); updating or uninstalling the program never touches it. Import your statements and create the users from the app.
 
 Build it (Node.js, uv, and [Inno Setup](https://jrsoftware.org/isinfo.php) for the installer: `winget install JRSoftware.InnoSetup`):
 
