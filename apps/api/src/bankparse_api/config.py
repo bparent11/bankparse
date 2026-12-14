@@ -15,6 +15,10 @@ class Settings:
         self.ollama_url = os.environ.get("BANKPARSE_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
         self.ollama_model = os.environ.get("BANKPARSE_OLLAMA_MODEL", "gemma4:latest")  # suggested for precise runs
         self.ollama_fast_model = os.environ.get("BANKPARSE_OLLAMA_FAST_MODEL", "gemma4:e2b")  # suggested for fast runs
+        # Desktop app (see desktop.py): the web pages exported to static files, served by the API itself.
+        web_dir = os.environ.get("BANKPARSE_WEB_DIR")
+        self.web_dir = Path(web_dir).resolve() if web_dir else None
+        self.desktop = os.environ.get("BANKPARSE_DESKTOP") == "1"
 
 
 @lru_cache

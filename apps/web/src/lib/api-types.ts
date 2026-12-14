@@ -318,6 +318,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** App Info */
+        get: operations["app_info_api_app_info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -619,6 +636,15 @@ export interface components {
             label?: string | null;
             /** Space Id */
             space_id?: number | null;
+        };
+        /** AppInfo */
+        AppInfo: {
+            /** Version */
+            version: string;
+            /** Desktop */
+            desktop: boolean;
+            /** Data Dir */
+            data_dir: string;
         };
         /** BalanceOut */
         BalanceOut: {
@@ -929,7 +955,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "imported" | "already_imported" | "failed" | "unsupported" | "rejected";
+            status: "imported" | "already_imported" | "duplicate" | "failed" | "unsupported" | "rejected";
             /** File Id */
             file_id?: number | null;
             /** Bank */
@@ -1873,6 +1899,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    app_info_api_app_info_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppInfo"];
                 };
             };
         };

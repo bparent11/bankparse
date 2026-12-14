@@ -1,6 +1,6 @@
 "use client";
 
-import { FileStack, Landmark, LayoutDashboard, ListOrdered, Tags, TrendingUp, Upload } from "lucide-react";
+import { FileStack, Landmark, LayoutDashboard, ListOrdered, Settings, Tags, TrendingUp, Upload } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -14,6 +14,7 @@ const LINKS = [
   { href: "/categories", label: "Catégories", icon: Tags },
   { href: "/comptes", label: "Comptes", icon: Landmark },
   { href: "/fichiers", label: "Fichiers", icon: FileStack },
+  { href: "/reglages", label: "Réglages", icon: Settings },
 ];
 
 export function AppNav() {

@@ -9,6 +9,9 @@ from fastapi.responses import Response
 from sqlalchemy import func
 from sqlmodel import Session, col, select
 
+from bankparse_api import __version__
+from bankparse_api.app_routes import router as app_router
+from bankparse_api.app_routes import serve_web_pages
 from bankparse_api.categorize import runner as categorize_runner
 from bankparse_api.categorize.routes import router as categorize_router
 from bankparse_api.categorize.service import backfill_corrections, forget_llm_memory, seed_categories
@@ -57,13 +60,14 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="bankparse",
-    version="0.1.0",
+    version=__version__,
     description="Import French bank statements and browse operations.",
     lifespan=lifespan,
 )
 
 app.include_router(categorize_router)
 app.include_router(forecast_router)
+app.include_router(app_router)
 
 SessionDep = Annotated[Session, Depends(get_session)]
 FiltersDep = Annotated[TransactionFilters, Depends(transaction_filters)]
@@ -415,3 +419,8 @@ def summary(session: SessionDep, space_id: SpaceId = None, account_id: AccountId
         last_operation=last_op,
         months=[MonthTotal(month=m, credit=c / 100, debit=d / 100) for m, c, d in months],
     )
+
+
+# Desktop app: the web pages are served too (registered last: every API route above matches first).
+if get_settings().web_dir is not None:
+    serve_web_pages(app, get_settings().web_dir)

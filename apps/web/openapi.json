@@ -3,7 +3,7 @@
  "info": {
   "title": "bankparse",
   "description": "Import French bank statements and browse operations.",
-  "version": "0.1.0"
+  "version": "0.2.0"
  },
  "paths": {
   "/api/categories": {
@@ -1348,6 +1348,27 @@
     }
    }
   },
+  "/api/app/info": {
+   "get": {
+    "tags": [
+     "app"
+    ],
+    "summary": "App Info",
+    "operationId": "app_info_api_app_info_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AppInfo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/health": {
    "get": {
     "summary": "Health",
@@ -2674,6 +2695,29 @@
     "type": "object",
     "title": "AccountUpdate"
    },
+   "AppInfo": {
+    "properties": {
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "desktop": {
+      "type": "boolean",
+      "title": "Desktop"
+     },
+     "data_dir": {
+      "type": "string",
+      "title": "Data Dir"
+     }
+    },
+    "type": "object",
+    "required": [
+     "version",
+     "desktop",
+     "data_dir"
+    ],
+    "title": "AppInfo"
+   },
    "BalanceOut": {
     "properties": {
      "date": {
@@ -3651,6 +3695,7 @@
       "enum": [
        "imported",
        "already_imported",
+       "duplicate",
        "failed",
        "unsupported",
        "rejected"

@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 class ImportResultOut(BaseModel):
     filename: str
-    status: Literal["imported", "already_imported", "failed", "unsupported", "rejected"]
+    status: Literal["imported", "already_imported", "duplicate", "failed", "unsupported", "rejected"]
     file_id: int | None = None
     bank: str | None = None
     statement_date: dt.date | None = None

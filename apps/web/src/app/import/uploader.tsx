@@ -247,6 +247,7 @@ export function ResultRow({
     uploading: <Loader2 className="size-5 animate-spin text-muted-foreground" />,
     imported: <CheckCircle2 className="size-5 text-positive" />,
     already_imported: <Copy className="size-5 text-muted-foreground" />,
+    duplicate: <Copy className="size-5 text-muted-foreground" />,
     unsupported: <CircleSlash className="size-5 text-amber-500" />,
     rejected: <CircleSlash className="size-5 text-amber-500" />,
     failed: <XCircle className="size-5 text-negative" />,
@@ -263,6 +264,8 @@ export function ResultRow({
         </>
       );
     else if (r.status === "already_imported") detail = "Ce fichier a déjà été importé.";
+    else if (r.status === "duplicate")
+      detail = `Doublon : ${r.duplicates} opération${r.duplicates > 1 ? "s" : ""} déjà connue${r.duplicates > 1 ? "s" : ""}, rien de nouveau. Fichier non conservé.`;
     else detail = r.error ?? "Erreur";
   }
 

@@ -11,7 +11,7 @@ from bankparse_api.ingest import import_pdf
 from bankparse_api.models import Space
 from bankparse_api.spaces import create_space, owner_key
 
-ICONS = {"imported": "+", "already_imported": "=", "failed": "!", "unsupported": "-"}
+ICONS = {"imported": "+", "already_imported": "=", "duplicate": "=", "failed": "!", "unsupported": "-"}
 
 
 def _space_id(session: Session, user: str | None) -> int | None:

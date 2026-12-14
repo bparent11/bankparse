@@ -80,6 +80,20 @@ How it guides the model (no hard-coded rules):
 
 Settings (optional environment variables): `BANKPARSE_OLLAMA_URL` (default `http://127.0.0.1:11434`; Docker Compose points to `host.docker.internal`) `BANKPARSE_OLLAMA_FAST_MODEL` (suggested for fast runs, default `gemma4:e2b`) and `BANKPARSE_OLLAMA_MODEL` (suggested for precise runs, default `gemma4:latest`).
 
+## Desktop app (Windows)
+
+The same app as a Windows program in its own window, with an installer. Data always stays on the PC in `%LOCALAPPDATA%\Bankparse` (shown in **Réglages**); updating or uninstalling the program never touches it. Import your statements and create the users from the app.
+
+Build it (Node.js, uv, and [Inno Setup](https://jrsoftware.org/isinfo.php) for the installer: `winget install JRSoftware.InnoSetup`):
+
+```bash
+uv run --group desktop python packaging/desktop/build.py
+```
+
+It produces `packaging/desktop/dist/Bankparse/Bankparse.exe` (the program folder) and `packaging/desktop/dist/Bankparse-Setup-<version>.exe` (the installer). The installer is not signed yet: Windows shows a warning the first time (« Informations complémentaires » → « Exécuter quand même »). The version is set in `apps/api/src/bankparse_api/__init__.py`.
+
+Without the installer, from the sources: `npm run build:desktop` in `apps/web`, then `uv run --group desktop python -m bankparse_api.desktop`.
+
 ## Forecasts (Prévisions)
 
 The **Prévisions** page shows the balance to come, from the latest balance read on your statements:
@@ -91,7 +105,7 @@ The **Prévisions** page shows the balance to come, from the latest balance read
 
 ## How deduplication works
 
-1. **File level**: a PDF is identified by its SHA-256. Uploading the same file twice does nothing.
+1. **File level**: a PDF is identified by its SHA-256. Uploading the same file twice does nothing. A different PDF that brings nothing new (the same statement downloaded twice) is reported as a duplicate and not kept.
 2. **Operation level**: each operation gets a fingerprint (bank, account, dates, normalized label, amount, and its rank among identical operations of the statement). Overlapping statements do not create duplicates, while two genuine identical purchases on the same day are both kept.
 3. Deleting a statement removes only the operations no other statement contains.
 

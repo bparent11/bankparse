@@ -1,10 +1,11 @@
 {
   "name": "bankparse-web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:desktop": "cross-env BANKPARSE_TARGET=desktop next build",
     "start": "next start",
     "lint": "eslint",
     "gen:api": "cd ../.. && uv run python -c \"import json; from bankparse_api.main import app; print(json.dumps(app.openapi(), indent=1))\" > apps/web/openapi.json && cd apps/web && openapi-typescript openapi.json -o src/lib/api-types.ts"
@@ -30,6 +31,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "cross-env": "^10.1.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "openapi-typescript": "^7.13.0",
