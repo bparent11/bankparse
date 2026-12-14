@@ -105,7 +105,7 @@ The **Prévisions** page shows the balance to come, from the latest balance read
 
 ## How deduplication works
 
-1. **File level**: a PDF is identified by its SHA-256. Uploading the same file twice does nothing.
+1. **File level**: a PDF is identified by its SHA-256. Uploading the same file twice does nothing. A different PDF that brings nothing new (the same statement downloaded twice) is reported as a duplicate and not kept.
 2. **Operation level**: each operation gets a fingerprint (bank, account, dates, normalized label, amount, and its rank among identical operations of the statement). Overlapping statements do not create duplicates, while two genuine identical purchases on the same day are both kept.
 3. Deleting a statement removes only the operations no other statement contains.
 

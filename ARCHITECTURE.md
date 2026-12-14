@@ -157,6 +157,7 @@ The text is compared after `unidecode` + upper-case, and the spaces are removed 
 ### 4.2 Deduplication (`ingest.py`)
 
 1. **File level:** the SHA-256 of the bytes. A file that is already `parsed` is skipped. A `failed` or `unsupported` file is retried when uploaded again.
+   - **A new file that brings nothing new** (read correctly, every operation already known, no new balance: typically the same statement downloaded twice, with different bytes) is **not kept** (user's request, 2026-12-14): status `duplicate`, its links, record and stored PDF are deleted at once. Only on import, never on re-analysis. Consequence: deleting the statement that was kept removes those operations, since no other file holds them any more.
 2. **Operation level:** `fingerprint = sha256(bank|account|op_date|value_date|NORMALIZED_LABEL|cents|n)`, where `n` is the rank of the operation among **identical** operations of the same statement. Two real identical purchases on the same day get n = 0 and n = 1, so both are kept. The same operation seen in two overlapping statements has the same fingerprint, so it is stored once.
 3. `transactionsource` records every file that contains an operation. Deleting a file removes its links, then deletes the operations no other file still references, then the accounts left with no data.
 
