@@ -19,6 +19,7 @@ from bankparse_api.models import (
     Balance,
     CategorizationJob,
     Correction,
+    ForecastItem,
     MerchantRule,
     Space,
     StatementFile,
@@ -49,7 +50,7 @@ def get_or_create_space(session: Session, owner: str | None) -> tuple[Space, boo
 
 
 def move_account(session: Session, account: Account, space_id: int) -> None:
-    """Put an account in another space. Its statement files follow it (no commit)."""
+    """Put an account in another space. Its statement files and forecasts follow it (no commit)."""
     account.space_id = space_id
     session.add(account)
     file_ids = select(Balance.file_id).where(Balance.account_id == account.id).union(
@@ -60,6 +61,9 @@ def move_account(session: Session, account: Account, space_id: int) -> None:
     for record in session.exec(select(StatementFile).where(col(StatementFile.id).in_(file_ids))).all():
         record.space_id = space_id
         session.add(record)
+    for item in session.exec(select(ForecastItem).where(ForecastItem.account_id == account.id)).all():
+        item.space_id = space_id
+        session.add(item)
 
 
 class SpaceError(ValueError):

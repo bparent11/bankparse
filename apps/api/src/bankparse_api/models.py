@@ -138,3 +138,32 @@ class Correction(SQLModel, table=True):
     reason: str | None = None
     applied_to_similar: bool = False
     created_at: dt.datetime = Field(default_factory=utcnow)
+
+
+class ForecastItem(SQLModel, table=True):
+    """An expected expense or income entered by the user (Prévisions page), once or recurring."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    space_id: int = Field(index=True)
+    label: str  # the reason ("motif")
+    amount_cents: int  # signed: an expense is negative
+    category: str | None = None
+    # No foreign key: accounts are deleted with their last statement; the item then applies to every account.
+    account_id: int | None = None
+    start_date: dt.date  # first occurrence
+    frequency: str = "once"  # once | weekly | monthly | quarterly | yearly
+    end_date: dt.date | None = None  # last possible occurrence (recurring items)
+    occurrences: int | None = None  # number of occurrences (recurring items); neither end: no end
+    suggestion_key: str | None = None  # set when added from a suggestion, which is then no longer proposed
+    created_at: dt.datetime = Field(default_factory=utcnow)
+
+
+class ForecastDismissal(SQLModel, table=True):
+    """A recurring-operation suggestion the user chose to ignore."""
+
+    __table_args__ = (UniqueConstraint("space_id", "key"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    space_id: int = Field(index=True)
+    key: str
+    created_at: dt.datetime = Field(default_factory=utcnow)

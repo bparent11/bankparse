@@ -78,6 +78,15 @@ How it guides the model (no hard-coded rules):
 
 Settings (optional environment variables): `BANKPARSE_OLLAMA_URL` (default `http://127.0.0.1:11434`; Docker Compose points to `host.docker.internal`) `BANKPARSE_OLLAMA_FAST_MODEL` (suggested for fast runs, default `gemma4:e2b`) and `BANKPARSE_OLLAMA_MODEL` (suggested for precise runs, default `gemma4:latest`).
 
+## Forecasts (Prévisions)
+
+The **Prévisions** page shows the balance to come, from the latest balance read on your statements:
+
+- Enter expected **expenses or incomes** by hand: reason, amount, category, account (or every account), date, and for a recurring one its frequency (week, month, quarter, year) and duration (an end date, a number of occurrences, or no end).
+- Choose the **horizon** (3 months, 6 months, 1 year, 5 years or any date) and the **accounts**: the page shows the balance at that date, the lowest point, the curve and the totals per category.
+- Only occurrences **after the latest statement balance** count, so nothing already in a statement is counted twice.
+- **Suggestions**: operations that come back regularly in your statements (same merchant, at least 3 weeks / 3 months / 2 years in a row, within a few days, amount within 10 %) are proposed by fixed rules, never by the LLM. Nothing is added without you: « Ajouter… » opens the form prefilled, « × » hides the suggestion.
+
 ## How deduplication works
 
 1. **File level**: a PDF is identified by its SHA-256. Uploading the same file twice does nothing.
@@ -102,6 +111,12 @@ $env:BANKPARSE_STATEMENTS="..\data\Relevés"; uv run pytest packages/bankparse
 Real statements contain personal data and are never committed. Put them in `packages/bankparse/tests/fixtures/` (gitignored) or point `BANKPARSE_STATEMENTS` to a folder.
 
 After changing the API, regenerate the TypeScript client with `npm run gen:api` in `apps/web`.
+
+The database schema is managed with Alembic and upgraded automatically at startup (your data is kept). After changing `apps/api/src/bankparse_api/models.py`, generate a migration, then read it:
+
+```bash
+uv run python -m bankparse_api.migrate revision "what changed"
+```
 
 ## Roadmap
 

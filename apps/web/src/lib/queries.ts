@@ -95,13 +95,52 @@ export const useLatestCategorizeJob = () => {
   });
 };
 
+// ---------------------------------------------------------------- forecast (Prévisions)
+export const useForecastItems = () => {
+  const { spaceId, ready } = useSpace();
+  return useQuery({
+    queryKey: ["forecast", "items", spaceId],
+    queryFn: () => unwrap(api.GET("/api/forecast/items", { params: { query: { space_id: spaceId } } })),
+    enabled: ready,
+  });
+};
+
+/** Projected balance until ``endDate``; ``accountIds`` null means every account. */
+export const useForecastProjection = (endDate: string | null, accountIds: number[] | null) => {
+  const { spaceId, ready } = useSpace();
+  const query = { space_id: spaceId, end_date: endDate ?? "", account_id: accountIds ?? undefined };
+  return useQuery({
+    queryKey: ["forecast", "projection", query],
+    queryFn: () => unwrap(api.GET("/api/forecast/projection", { params: { query } })),
+    placeholderData: keepPreviousData,
+    enabled: ready && endDate !== null && (accountIds === null || accountIds.length > 0),
+  });
+};
+
+export const useForecastSuggestions = () => {
+  const { spaceId, ready } = useSpace();
+  return useQuery({
+    queryKey: ["forecast", "suggestions", spaceId],
+    queryFn: () => unwrap(api.GET("/api/forecast/suggestions", { params: { query: { space_id: spaceId } } })),
+    enabled: ready,
+  });
+};
+
 /** Everything derived from imported files: call after an upload, a delete, a reparse or a move. */
 export function useInvalidateData() {
   const client = useQueryClient();
   return () =>
     Promise.all(
-      [spacesKey, ["summary"], ["accounts"], ["balances"], ["files"], ["transactions"], ["categories"], ["categorize", "status"]].map(
-        (queryKey) => client.invalidateQueries({ queryKey }),
-      ),
+      [
+        spacesKey,
+        ["summary"],
+        ["accounts"],
+        ["balances"],
+        ["files"],
+        ["transactions"],
+        ["categories"],
+        ["categorize", "status"],
+        ["forecast"],
+      ].map((queryKey) => client.invalidateQueries({ queryKey })),
     );
 }

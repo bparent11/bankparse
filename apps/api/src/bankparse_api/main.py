@@ -14,6 +14,7 @@ from bankparse_api.categorize.routes import router as categorize_router
 from bankparse_api.categorize.service import backfill_corrections, forget_llm_memory, seed_categories
 from bankparse_api.config import get_settings
 from bankparse_api.db import get_engine, get_session
+from bankparse_api.forecast.routes import router as forecast_router
 from bankparse_api.ingest import ImportResult, import_pdf, process, remove_file_data
 from bankparse_api.models import Account, Balance, Space, StatementFile, Transaction, TransactionSource
 from bankparse_api.queries import (
@@ -60,6 +61,7 @@ app = FastAPI(
 )
 
 app.include_router(categorize_router)
+app.include_router(forecast_router)
 
 SessionDep = Annotated[Session, Depends(get_session)]
 FiltersDep = Annotated[TransactionFilters, Depends(transaction_filters)]

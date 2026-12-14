@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, create_engine
 
 from bankparse_api import models  # noqa: F401  (register tables)
 from bankparse_api.config import get_settings
@@ -25,11 +25,10 @@ def get_engine() -> Engine:
             cursor.execute("PRAGMA journal_mode=WAL")
             cursor.close()
 
-        SQLModel.metadata.create_all(_engine)
-        add_missing_columns(_engine)
-        from bankparse_api.spaces import migrate  # after the columns exist
+        from bankparse_api import migrate, spaces
 
-        migrate(_engine)
+        migrate.upgrade(_engine)  # Alembic: creates or upgrades the schema
+        spaces.migrate(_engine)  # data: give rows left by versions before spaces a space
     return _engine
 
 
@@ -44,22 +43,3 @@ def reset_engine() -> None:
 def get_session() -> Iterator[Session]:
     with Session(get_engine()) as session:
         yield session
-
-
-def add_missing_columns(engine: Engine) -> None:
-    """Minimal schema upgrade for SQLite: ``create_all`` creates new tables but never adds a column to an
-    existing one. Nullable columns added to a model are added here; anything else needs a real migration."""
-    with engine.begin() as conn:
-        for table in SQLModel.metadata.sorted_tables:
-            existing = {row[1] for row in conn.exec_driver_sql(f'PRAGMA table_info("{table.name}")')}
-            if not existing:
-                continue
-            for column in table.columns:
-                if column.name in existing:
-                    continue
-                if not column.nullable:
-                    raise RuntimeError(
-                        f"Column {table.name}.{column.name} is NOT NULL and missing: a migration is required."
-                    )
-                ddl = column.type.compile(dialect=engine.dialect)
-                conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {ddl}')

@@ -4,10 +4,12 @@ version = "0.1.0"
 description = "Local web API to import bank statements with bankparse and store operations in SQLite."
 requires-python = ">=3.11"
 dependencies = [
+    "alembic>=1.20.1",
     "bankparse",
     "fastapi[standard]>=0.162.4",
     "httpx>=0.28",
     "openpyxl>=3.1.5",
+    "python-dateutil>=2.9.0.post0",
     "sqlmodel>=0.0.49",
 ]
 
