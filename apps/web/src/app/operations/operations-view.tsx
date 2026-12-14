@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -32,7 +32,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api, toQueryString, unwrap, type Transaction, type TransactionQuery } from "@/lib/api";
 import { categoryColor } from "@/lib/category-color";
 import { BANK_LABELS, formatShortDate } from "@/lib/format";
-import { useAccounts, useCategories, useInvalidateData, useTransactions } from "@/lib/queries";
+import { useAccountSelection } from "@/lib/account-selection";
+import { useCategories, useInvalidateData, useTransactions } from "@/lib/queries";
 import { useSpace } from "@/lib/space";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +45,6 @@ type Sort = NonNullable<TransactionQuery["sort"]>;
 type Multi = string[] | null;
 type Filters = {
   q: string;
-  accounts: Multi; // account ids
   banks: Multi; // bank codes
   categories: Multi; // category names, NONE = without category
   sources: Multi; // who chose the category (see SOURCES)
@@ -108,7 +108,6 @@ function periodRange(value: string): [string, string] {
 const PAGE_SIZE = 50;
 const EMPTY: Filters = {
   q: "",
-  accounts: null,
   banks: null,
   categories: null,
   sources: null,
@@ -131,30 +130,43 @@ function useDebounced<T>(value: T, delay = 300): T {
 /** Filters start afresh when another space is chosen (its accounts are not the same). */
 export function OperationsView() {
   const { spaceId } = useSpace();
+  const { accounts, setSelection } = useAccountSelection();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  // "?account=12" (links from the accounts and overview pages): show this account in the side panel's choice.
+  const linked = searchParams.get("account");
+  useEffect(() => {
+    if (linked === null || accounts.length === 0) return;
+    if (accounts.some((a) => String(a.id) === linked)) setSelection([linked]);
+    router.replace("/operations");
+  }, [linked, accounts, setSelection, router]);
   return <SpaceOperations key={spaceId ?? 0} spaceId={spaceId} />;
 }
 
 function SpaceOperations({ spaceId }: { spaceId: number | undefined }) {
-  const searchParams = useSearchParams();
-  const [filters, setFilters] = useState<Filters>({
-    ...EMPTY,
-    accounts: searchParams.get("account") ? [searchParams.get("account")!] : null,
-  });
+  const { accounts: allAccounts, accountIds, isSelected } = useAccountSelection();
+  const [filters, setFilters] = useState<Filters>(EMPTY);
   const [sort, setSort] = useState<Sort>("operation_date");
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const debounced = useDebounced(filters);
+  // Back to the first page when other accounts are chosen in the side panel.
+  const scope = accountIds?.join(",") ?? "all";
+  const [shownScope, setShownScope] = useState(scope);
+  if (scope !== shownScope) {
+    setShownScope(scope);
+    setPage(1);
+  }
 
-  const accounts = useAccounts();
   const categories = useCategories();
   const [editing, setEditing] = useState<Transaction | null>(null);
   const d = debounced;
   // A list with nothing ticked matches no operation: the query is not even sent.
-  const nothingSelected = [d.accounts, d.banks, d.categories, d.sources, d.directions].some((m) => m?.length === 0);
+  const nothingSelected = [d.banks, d.categories, d.sources, d.directions].some((m) => m?.length === 0);
   const query: TransactionQuery = {
     space_id: spaceId,
     q: d.q || undefined,
-    account_id: d.accounts?.map(Number),
+    account_id: accountIds, // the side panel's choice (also sent by useTransactions; needed by export and validation)
     bank_code: d.banks ?? undefined,
     category: d.categories ?? undefined,
     source: (d.sources as TransactionQuery["source"]) ?? undefined,
@@ -174,12 +186,9 @@ function SpaceOperations({ spaceId }: { spaceId: number | undefined }) {
   const isPending = !nothingSelected && transactions.isPending;
   const reviewOnly = filters.sources?.length === 1 && filters.sources[0] === "llm";
 
-  const accountOptions: MultiOption[] = (accounts.data ?? []).map((a) => ({
-    value: String(a.id),
-    label: a.label,
-    hint: a.bank_code,
-  }));
-  const bankOptions: MultiOption[] = [...new Set((accounts.data ?? []).map((a) => a.bank_code))].map((code) => ({
+  const bankOptions: MultiOption[] = [
+    ...new Set(allAccounts.filter((a) => isSelected(a.id)).map((a) => a.bank_code)),
+  ].map((code) => ({
     value: code,
     label: BANK_LABELS[code] ?? code,
   }));
@@ -269,7 +278,6 @@ function SpaceOperations({ spaceId }: { spaceId: number | undefined }) {
         clear: () => setFilter(key, null),
       });
   };
-  multiChip("accounts", "Comptes", accountOptions, "comptes", "Tous les comptes");
   multiChip("banks", "Banques", bankOptions, "banques", "Toutes les banques");
   multiChip("categories", "Catégories", categoryOptions, "catégories", "Toutes les catégories");
   multiChip("sources", "Statut", SOURCES, "statuts", "Tous les statuts");
@@ -415,7 +423,6 @@ function SpaceOperations({ spaceId }: { spaceId: number | undefined }) {
         setFilter={setFilter}
         onClear={clearAll}
         total={data?.total}
-        accountOptions={accountOptions}
         bankOptions={bankOptions}
         categoryOptions={categoryOptions}
       />
@@ -557,7 +564,6 @@ function FilterPanel({
   setFilter,
   onClear,
   total,
-  accountOptions,
   bankOptions,
   categoryOptions,
 }: {
@@ -567,7 +573,6 @@ function FilterPanel({
   setFilter: <K extends keyof Filters>(key: K, value: Filters[K]) => void;
   onClear: () => void;
   total: number | undefined;
-  accountOptions: MultiOption[];
   bankOptions: MultiOption[];
   categoryOptions: MultiOption[];
 }) {
@@ -586,15 +591,7 @@ function FilterPanel({
           </div>
           <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
             <PanelGroup title="Où">
-              <PanelField label="Comptes">
-                <MultiSelect
-                  label="comptes"
-                  allLabel="Tous les comptes"
-                  options={accountOptions}
-                  value={filters.accounts}
-                  onChange={(v) => setFilter("accounts", v)}
-                />
-              </PanelField>
+              <p className="text-xs text-muted-foreground">Les comptes se choisissent dans le panneau de gauche.</p>
               <PanelField label="Banques">
                 <MultiSelect
                   label="banques"

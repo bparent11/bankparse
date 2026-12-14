@@ -25,6 +25,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api, unwrap, type StatementFile } from "@/lib/api";
 import { BANK_LABELS, formatBytes, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useAccountSelection } from "@/lib/account-selection";
 import { useFiles, useInvalidateData } from "@/lib/queries";
 
 const STATUS: Record<string, { label: string; variant: "secondary" | "destructive" | "outline" }> = {
@@ -34,7 +35,11 @@ const STATUS: Record<string, { label: string; variant: "secondary" | "destructiv
 };
 
 export function FilesView() {
-  const { data, error, isPending } = useFiles();
+  const files = useFiles();
+  const { error, isPending } = files;
+  const { selection, isSelected } = useAccountSelection();
+  // Statements of the accounts chosen in the side panel (unread files, linked to no account: only with all of them).
+  const data = files.data?.filter((f) => selection === null || f.account_ids.some(isSelected));
   const invalidate = useInvalidateData();
   const [toDelete, setToDelete] = useState<StatementFile | null>(null);
   // Multiple-choice filters: null = everything, [] = nothing.
@@ -142,7 +147,7 @@ export function FilesView() {
 
       {error ? (
         <ErrorMessage error={error} />
-      ) : isPending ? (
+      ) : isPending || !data ? (
         <Skeleton className="h-72 w-full" />
       ) : data.length === 0 ? (
         <EmptyState icon={FileStack} title="Aucun fichier importé">

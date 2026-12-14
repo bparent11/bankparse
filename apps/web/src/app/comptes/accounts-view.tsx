@@ -25,12 +25,16 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, unwrap, type Account } from "@/lib/api";
 import { formatDate, formatEUR } from "@/lib/format";
+import { useAccountSelection } from "@/lib/account-selection";
 import { useAccounts, useBalances, useInvalidateData } from "@/lib/queries";
 import { useSpace } from "@/lib/space";
 import { cn } from "@/lib/utils";
 
 export function AccountsView() {
-  const { data, error, isPending } = useAccounts();
+  const { data: all, error, isPending } = useAccounts();
+  const { isSelected, setSelection } = useAccountSelection();
+  const data = all?.filter((a) => isSelected(a.id));
+  const hidden = (all?.length ?? 0) - (data?.length ?? 0);
   const [editing, setEditing] = useState<Account | null>(null);
 
   return (
@@ -38,7 +42,7 @@ export function AccountsView() {
       <PageHeader title="Comptes" description="Les comptes détectés dans vos relevés, avec leur dernier solde connu." />
       {error ? (
         <ErrorMessage error={error} />
-      ) : isPending ? (
+      ) : isPending || !data ? (
         <div className="grid gap-4 md:grid-cols-2">
           <Skeleton className="h-56" />
           <Skeleton className="h-56" />
@@ -57,6 +61,14 @@ export function AccountsView() {
             <AccountCard key={account.id} account={account} onRename={() => setEditing(account)} />
           ))}
         </div>
+      )}
+      {hidden > 0 && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          {hidden} compte{hidden > 1 ? "s" : ""} masqué{hidden > 1 ? "s" : ""} par le choix du panneau de gauche ·{" "}
+          <button type="button" className="text-primary hover:underline" onClick={() => setSelection(null)}>
+            tout afficher
+          </button>
+        </p>
       )}
       <RenameDialog account={editing} onClose={() => setEditing(null)} />
     </>

@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { api, unwrap, type Schemas } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { useCategorizeStatus, useInvalidateData, useLatestCategorizeJob } from "@/lib/queries";
+import { useAccountSelection } from "@/lib/account-selection";
 import { useSpace } from "@/lib/space";
 
 type Mode = "new" | "all";
@@ -129,6 +130,7 @@ export function CategorizeCard() {
 function LaunchDialog({ status, onClose }: { status: Status; onClose: () => void }) {
   const client = useQueryClient();
   const { spaceId } = useSpace();
+  const { accountIds, selection } = useAccountSelection();
   const [mode, setMode] = useState<Mode>("new");
   const [batchSize, setBatchSize] = useState(status.default_batch_size);
   // Fast runs use a smaller model, precise runs a bigger one; the user can still pick any installed model.
@@ -142,12 +144,18 @@ function LaunchDialog({ status, onClose }: { status: Status; onClose: () => void
   const [dateTo, setDateTo] = useState("");
 
   const count = useQuery({
-    queryKey: ["categorize", "count", spaceId, mode, dateFrom, dateTo],
+    queryKey: ["categorize", "count", spaceId, accountIds, mode, dateFrom, dateTo],
     queryFn: () =>
       unwrap(
         api.GET("/api/categorize/count", {
           params: {
-            query: { space_id: spaceId, mode, date_from: dateFrom || undefined, date_to: dateTo || undefined },
+            query: {
+              space_id: spaceId,
+              account_id: accountIds,
+              mode,
+              date_from: dateFrom || undefined,
+              date_to: dateTo || undefined,
+            },
           },
         }),
       ),
@@ -164,6 +172,7 @@ function LaunchDialog({ status, onClose }: { status: Status; onClose: () => void
             date_to: dateTo || null,
             batch_size: batchSize,
             space_id: spaceId ?? null,
+            account_ids: accountIds ?? null, // the accounts chosen in the side panel
           },
         }),
       ),
@@ -191,6 +200,8 @@ function LaunchDialog({ status, onClose }: { status: Status; onClose: () => void
             <DialogDescription>
               Chaque opération est analysée seule par le modèle choisi, avec son compte, sa date et son montant. Vos
               propres choix ne sont jamais modifiés et servent d&apos;exemples.
+              {selection !== null &&
+                ` Seuls les ${selection.length} compte${selection.length > 1 ? "s" : ""} choisi${selection.length > 1 ? "s" : ""} dans le panneau de gauche sont traités.`}
             </DialogDescription>
           </DialogHeader>
 

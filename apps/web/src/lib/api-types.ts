@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * List Categories
-         * @description Categories are shared by every space; the operation counts are those of ``space_id``.
+         * @description Categories are shared by every space; the operation counts are those of ``space_id`` (and accounts).
          */
         get: operations["list_categories_api_categories_get"];
         put?: never;
@@ -704,6 +704,8 @@ export interface components {
             batch_size: number;
             /** Space Id */
             space_id?: number | null;
+            /** Account Ids */
+            account_ids?: number[] | null;
         };
         /** CategorizeStatus */
         CategorizeStatus: {
@@ -811,6 +813,11 @@ export interface components {
             check_ok: boolean | null;
             /** Transaction Count */
             transaction_count: number;
+            /**
+             * Account Ids
+             * @default []
+             */
+            account_ids: number[];
         };
         /** ForecastItemIn */
         ForecastItemIn: {
@@ -1170,6 +1177,8 @@ export interface operations {
             query?: {
                 /** @description Space (one per account holder); omitted: every space */
                 space_id?: number | null;
+                /** @description Accounts; omitted: every account */
+                account_id?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -1446,6 +1455,8 @@ export interface operations {
             query?: {
                 /** @description Space (one per account holder); omitted: every space */
                 space_id?: number | null;
+                /** @description Accounts; omitted: every account */
+                account_id?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -1481,6 +1492,8 @@ export interface operations {
                 date_to?: string | null;
                 /** @description Space (one per account holder); omitted: every space */
                 space_id?: number | null;
+                /** @description Accounts; omitted: every account */
+                account_id?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -2350,6 +2363,8 @@ export interface operations {
             query?: {
                 /** @description Space (one per account holder); omitted: every space */
                 space_id?: number | null;
+                /** @description Accounts; omitted: every account */
+                account_id?: number[] | null;
             };
             header?: never;
             path?: never;

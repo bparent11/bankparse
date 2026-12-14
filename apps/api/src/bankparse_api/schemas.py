@@ -92,6 +92,7 @@ class FileOut(BaseModel):
     statement_date: dt.date | None
     check_ok: bool | None
     transaction_count: int
+    account_ids: list[int] = []  # accounts whose operations or balances the file brought
 
 
 class MonthTotal(BaseModel):

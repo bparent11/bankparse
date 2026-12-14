@@ -11,7 +11,7 @@ from bankparse_api.categorize.prompt import UNKNOWN
 from bankparse_api.config import get_settings
 from bankparse_api.db import get_session
 from bankparse_api.models import Account, CategorizationJob, Category, Space, Transaction
-from bankparse_api.queries import SpaceId, TransactionFilters, filtered_query, transaction_filters
+from bankparse_api.queries import AccountIds, SpaceId, TransactionFilters, filtered_query, transaction_filters
 
 router = APIRouter(prefix="/api", tags=["categorization"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -60,6 +60,7 @@ class CategorizeStart(BaseModel):
     date_to: dt.date | None = None
     batch_size: int = Field(default=1, ge=1, le=20)  # 1 = precise, 10 = fast
     space_id: int | None = None  # operations of this space only (None: every space)
+    account_ids: list[int] | None = None  # operations of these accounts only (None: every account)
 
 
 class CategorizeCount(BaseModel):
@@ -105,9 +106,11 @@ class SimilarOut(BaseModel):
 
 # ---------------------------------------------------------------- categories
 @router.get("/categories", response_model=list[CategoryOut])
-def list_categories(session: SessionDep, space_id: SpaceId = None) -> list[CategoryOut]:
-    """Categories are shared by every space; the operation counts are those of ``space_id``."""
+def list_categories(session: SessionDep, space_id: SpaceId = None, account_id: AccountIds = None) -> list[CategoryOut]:
+    """Categories are shared by every space; the operation counts are those of ``space_id`` (and accounts)."""
     stmt = select(Transaction.category, func.count()).where(col(Transaction.category).is_not(None))
+    if account_id is not None:
+        stmt = stmt.where(col(Transaction.account_id).in_(account_id))
     if space_id is not None:
         stmt = stmt.join(Account, col(Transaction.account_id) == col(Account.id)).where(Account.space_id == space_id)
     counts = dict(session.exec(stmt.group_by(Transaction.category)).all())
@@ -203,13 +206,15 @@ def validate_filtered(session: SessionDep, filters: Annotated[TransactionFilters
 
 # ---------------------------------------------------------------- LLM job
 @router.get("/categorize/status", response_model=CategorizeStatus)
-def categorize_status(session: SessionDep, space_id: SpaceId = None) -> CategorizeStatus:
+def categorize_status(session: SessionDep, space_id: SpaceId = None, account_id: AccountIds = None) -> CategorizeStatus:
     status = runner.client_factory().status()
     names = [m.name for m in status.models]
     settings = get_settings()
 
     def count(*conditions) -> int:
         stmt = select(func.count()).select_from(Transaction).where(*conditions)
+        if account_id is not None:
+            stmt = stmt.where(col(Transaction.account_id).in_(account_id))
         if space_id is not None:
             stmt = stmt.join(Account, col(Transaction.account_id) == col(Account.id)).where(
                 Account.space_id == space_id
@@ -249,9 +254,10 @@ def categorize_count(
     date_from: dt.date | None = None,
     date_to: dt.date | None = None,
     space_id: SpaceId = None,
+    account_id: AccountIds = None,
 ) -> CategorizeCount:
     """How many operations a run with these options would process."""
-    query = runner.candidates_query(mode, date_from, date_to, space_id).subquery()
+    query = runner.candidates_query(mode, date_from, date_to, space_id, account_id).subquery()
     return CategorizeCount(count=session.exec(select(func.count()).select_from(query)).one())
 
 
@@ -264,7 +270,13 @@ def start_categorization(body: CategorizeStart, session: SessionDep) -> Categori
         raise HTTPException(404, "Utilisateur introuvable")
     try:
         job_id = runner.start_job(
-            body.model, body.mode, body.date_from, body.date_to, body.batch_size, space_id=body.space_id
+            body.model,
+            body.mode,
+            body.date_from,
+            body.date_to,
+            body.batch_size,
+            space_id=body.space_id,
+            account_ids=body.account_ids,
         )
     except runner.JobAlreadyRunning:
         # Ollama runs one model at a time on this computer: one run at once, whatever the space.

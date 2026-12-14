@@ -7,7 +7,6 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "rec
 import { toast } from "sonner";
 
 import { Amount, BankBadge, EmptyState, ErrorMessage, PageHeader } from "@/components/common";
-import { MultiSelect } from "@/components/multi-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
@@ -25,7 +24,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, unwrap, type ForecastItem, type ForecastProjection, type ForecastSuggestion } from "@/lib/api";
 import { categoryColor } from "@/lib/category-color";
 import { formatCompactEUR, formatDate, formatEUR, formatShortDate } from "@/lib/format";
-import { useAccounts, useForecastItems, useForecastProjection, useForecastSuggestions } from "@/lib/queries";
+import { useAccountSelection } from "@/lib/account-selection";
+import { useForecastItems, useForecastProjection, useForecastSuggestions } from "@/lib/queries";
 import { useSpace } from "@/lib/space";
 import { cn } from "@/lib/utils";
 
@@ -53,14 +53,12 @@ function SpaceForecast() {
   const { spaceId, ready } = useSpace();
   const [months, setMonths] = useState<number | null>(12);
   const [customEnd, setCustomEnd] = useState("");
-  const [accountFilter, setAccountFilter] = useState<string[] | null>(null);
   const [draft, setDraft] = useState<ItemDraft | null>(null);
 
   const endDate = today === null ? null : months !== null ? addMonths(today, months) : customEnd || null;
-  const accountIds = accountFilter?.map(Number) ?? null;
-  const projection = useForecastProjection(endDate, accountIds);
+  const { selection } = useAccountSelection();
+  const projection = useForecastProjection(endDate);
   const items = useForecastItems();
-  const accounts = useAccounts();
 
   if (projection.error) return <ErrorMessage error={projection.error} />;
   const noUser = ready && spaceId === undefined;
@@ -113,21 +111,9 @@ function SpaceForecast() {
                 }}
               />
             </label>
-            <div className="grid w-60 gap-1 text-xs text-muted-foreground">
-              Comptes
-              <MultiSelect
-                label="comptes"
-                allLabel="Tous les comptes"
-                options={(accounts.data ?? []).map((a) => ({ value: String(a.id), label: a.label }))}
-                value={accountFilter}
-                onChange={setAccountFilter}
-              />
-            </div>
           </div>
 
-          {accountFilter?.length === 0 ? (
-            <p className="mb-6 text-sm text-muted-foreground">Choisissez au moins un compte.</p>
-          ) : !projection.data ? (
+          {!projection.data ? (
             <div className="mb-6 space-y-4">
               <div className="grid gap-4 sm:grid-cols-4">
                 {[0, 1, 2, 3].map((i) => (
@@ -137,7 +123,7 @@ function SpaceForecast() {
               <Skeleton className="h-72" />
             </div>
           ) : (
-            <ProjectionPanel p={projection.data} filtered={accountFilter !== null} />
+            <ProjectionPanel p={projection.data} filtered={selection !== null} />
           )}
 
           <ItemsCard
@@ -194,7 +180,7 @@ function ProjectionPanel({ p, filtered }: { p: ForecastProjection; filtered: boo
           <CardDescription className={cn(negative && "text-negative")}>
             {negative && <AlertTriangle className="mr-1 inline size-4 align-text-bottom" />}
             Point le plus bas : {formatEUR(p.min_balance)} le {formatDate(p.min_balance_date)}
-            {filtered && " · comptes choisis seulement (les prévisions « tous les comptes » ne sont pas comptées)"}
+            {filtered && " · comptes choisis à gauche seulement (les prévisions « tous les comptes » ne sont pas comptées)"}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -502,7 +488,7 @@ function StartCard({ p }: { p: ForecastProjection }) {
                     {a.date ? <span>au {formatDate(a.date)}</span> : <span>aucun solde lu : non compté</span>}
                     {stale && (
                       <span className="flex items-center gap-1 text-amber-600">
-                        <AlertTriangle className="size-3.5" /> solde ancien : décochez ce compte s&apos;il est clos
+                        <AlertTriangle className="size-3.5" /> solde ancien : décochez ce compte à gauche s&apos;il est clos
                       </span>
                     )}
                   </div>
