@@ -955,7 +955,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "imported" | "already_imported" | "failed" | "unsupported" | "rejected";
+            status: "imported" | "already_imported" | "duplicate" | "failed" | "unsupported" | "rejected";
             /** File Id */
             file_id?: number | null;
             /** Bank */

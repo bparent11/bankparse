@@ -1,7 +1,9 @@
 """Import statement PDFs into the database, with deduplication.
 
 Deduplication works at two levels:
-1. File: the SHA-256 of the bytes. Re-uploading the exact same PDF does nothing.
+1. File: the SHA-256 of the bytes. Re-uploading the exact same PDF does nothing. A different PDF that brings
+   nothing new (every operation and balance already known, e.g. the same statement downloaded twice) is a
+   duplicate: it is not kept, its stored copy is deleted (status "duplicate").
 2. Operation: a fingerprint of (bank, account, dates, normalized label, amount, n) where ``n`` numbers
    identical operations inside one statement. Two real identical purchases on the same day are kept
    (n=0 and n=1) while the same operation seen in two overlapping statements is stored once.
@@ -38,7 +40,7 @@ from bankparse_api.spaces import get_or_create_space, learn_holder, move_account
 @dataclass
 class ImportResult:
     filename: str
-    status: str  # imported | already_imported | failed | unsupported
+    status: str  # imported | already_imported | duplicate | failed | unsupported
     file_id: int | None = None
     bank: str | None = None
     statement_date: date | None = None
@@ -51,6 +53,7 @@ class ImportResult:
     space_id: int | None = None  # space the statement's accounts belong to
     space_name: str | None = None
     space_created: bool = False  # a new holder: a space was created for them
+    new_balances: int = 0  # balance snapshots this statement added
 
     def to_dict(self) -> dict:
         data = asdict(self)
@@ -113,6 +116,7 @@ def import_pdf(
             space_name=space.name if space else None,
         )
 
+    is_new = record is None
     if record is None:
         settings = get_settings()
         path = settings.uploads_dir / f"{sha}.pdf"
@@ -131,7 +135,31 @@ def import_pdf(
         record.chosen_space_id = space_id
     # Unreadable files keep this one; a parsed statement is routed again by _store_statement.
     record.space_id = space_id or record.space_id or fallback_space_id
-    return process(session, record, content)
+    result = process(session, record, content)
+    if is_new and _brings_nothing(result):
+        _discard_duplicate(session, record, result)
+    return result
+
+
+def _brings_nothing(result: ImportResult) -> bool:
+    """A statement read correctly whose operations and balances were all known already."""
+    return (
+        result.status == "imported"
+        and result.inserted == 0
+        and result.new_balances == 0
+        and (result.duplicates > 0 or bool(result.accounts))
+    )
+
+
+def _discard_duplicate(session: Session, record: StatementFile, result: ImportResult) -> None:
+    """Forget a duplicate statement: its links, its record and its stored PDF (the operations stay, other
+    statements hold them)."""
+    path = get_settings().data_dir / record.stored_path
+    remove_file_data(session, record.id)
+    session.commit()
+    path.unlink(missing_ok=True)
+    result.status, result.file_id = "duplicate", None
+    result.error = "Doublon : tout son contenu était déjà importé (fichier non conservé)."
 
 
 def process(session: Session, record: StatementFile, content: bytes) -> ImportResult:
@@ -276,6 +304,7 @@ def _store_statement(
         found = session.exec(select(Balance).where(Balance.account_id == account.id, Balance.date == b.date)).first()
         if found is None:
             session.add(Balance(account_id=account.id, date=b.date, amount_cents=to_cents(b.amount), file_id=record.id))
+            result.new_balances += 1
 
 
 def _file_accounts(session: Session, file_id: int) -> list[Account]:

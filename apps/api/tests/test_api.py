@@ -96,3 +96,20 @@ def test_real_statements_end_to_end(client):
     assert reparsed["status"] == "imported" and reparsed["inserted"] == imported[0]["inserted"]
     total = client.get("/api/transactions").json()["total"]
     assert total == sum(r["inserted"] for r in imported)
+
+
+def test_a_statement_bringing_nothing_new_is_not_kept(client, fake_parser, monkeypatch, tmp_path):
+    """Same statement downloaded twice (different bytes, same content): not kept, its stored PDF is deleted."""
+    import conftest
+
+    monkeypatch.setattr(conftest, "STATEMENTS", conftest.STATEMENTS | {b"%PDF-A-again": [conftest.COFFEE, conftest.RENT]})
+    [a] = upload(client, ("a.pdf", b"%PDF-A"))
+    [again] = upload(client, ("a (1).pdf", b"%PDF-A-again"))
+    assert (again["status"], again["inserted"], again["duplicates"], again["file_id"]) == ("duplicate", 0, 2, None)
+    assert [f["id"] for f in client.get("/api/files").json()] == [a["file_id"]]
+    assert len(list((tmp_path / "uploads").glob("*.pdf"))) == 1
+    assert client.get("/api/transactions").json()["total"] == 3  # nothing lost
+
+    # Deleting the kept statement still works as before.
+    assert client.delete(f"/api/files/{a['file_id']}").status_code == 204
+    assert client.get("/api/transactions").json()["total"] == 0

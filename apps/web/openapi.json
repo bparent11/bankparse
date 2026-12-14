@@ -3695,6 +3695,7 @@
       "enum": [
        "imported",
        "already_imported",
+       "duplicate",
        "failed",
        "unsupported",
        "rejected"
